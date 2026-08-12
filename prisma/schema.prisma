@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Using postgresql by default since production runs on Supabase/Postgres.
+  // For a quick local-only SQLite trial instead, change this to "sqlite" and
+  // set DATABASE_URL="file:./dev.db" in .env.
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String?  @unique // optional — can be added for notifications/confirmations, not required to sign up
+  phone     String   @unique // primary login identifier, verified via WhatsApp OTP before the account is created
+  password  String // bcrypt hash
+  photo     String? // profile photo URL (Vercel Blob)
+  gender    String? // male | female
+  birthdate DateTime?
+  accountType String @default("personal") // personal | business
+  emailVerified     Boolean   @default(false) // irrelevant/true when no email was provided
+  verifyToken       String?   @unique
+  verifyTokenExpiry DateTime?
+  phoneVerified     Boolean   @default(true) // always true at creation — phone is verified before the account exists
+  pushToken         String? // Expo push token from the mobile app, used to notify about new chat messages
+  createdAt DateTime @default(now())
+
+  listings    Listing[]
+  subscribers Subscriber[]
+  buyerConversations  Conversation[] @relation("BuyerConversations")
+  sellerConversations Conversation[] @relation("SellerConversations")
+  messages            Message[]
+}
+
+// Verifies a phone number via WhatsApp OTP independently of any User account —
+// used before registration (no account exists yet) and when an existing user
+// changes their phone number from the account page.
+model PhoneVerification {
+  id         String    @id @default(cuid())
+  phone      String    @unique
+  code       String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  verified   Boolean   @default(false)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Listing {
+  id          String   @id @default(cuid())
+  category    String // homes | cars | chalets | resorts | trucks | oil_transport | delivery | mandoob | taxi | bikes | boats | other
+  title       String
+  description String
+  price       Float
+  location    String? // used by non-route categories (homes, cars, chalets, resorts, mandoob, taxi, bikes, boats, other)
+  lat         Float? // Google Maps pin latitude
+  lng         Float? // Google Maps pin longitude
+  fromPlace   String? // used by route-based categories (transport, cranes)
+  toPlace     String? // used by route-based categories (transport, cranes)
+  fromLat     Float? // pickup/departure point GPS latitude
+  fromLng     Float? // pickup/departure point GPS longitude
+  toLat       Float? // delivery/destination point GPS latitude
+  toLng       Float? // delivery/destination point GPS longitude
+  viaPlace    String? // optional waypoint ("passing through") — used by mandoob and transport
+  viaLat      Float?
+  viaLng      Float?
+  images      String   @default("[]") // JSON-stringified array of image URLs
+  attributes  Json     @default("{}") // category-specific spec, e.g. {"transmission":"automatic"}
+  featured    Boolean  @default(false)
+  views       Int      @default(0)
+  ownerName   String?
+  ownerPhone  String?
+  ownerEmail  String?
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime? // set to createdAt + 14 days at posting time; null = never expires (legacy/demo rows)
+  conversations Conversation[]
+  reports     Report[]
+
+  @@index([category])
+}
+
+// A user-submitted report against a listing (spam, misleading, prohibited
+// item, etc.) — visible to admins for manual review; not auto-actioned.
+model Report {
+  id         String   @id @default(cuid())
+  listingId  String
+  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporterId String?
+  reason     String // spam | misleading | prohibited | duplicate | other
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([listingId])
+}
+
+model Subscriber {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  planId    String // basic | pro | unlimited
+  interval  String   @default("monthly") // monthly | yearly
+  active    Boolean  @default(true)
+  expiresAt DateTime?
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// In-app chat between a buyer/renter and the listing's owner. Polling-based
+// (client re-fetches every few seconds) — no websocket/third-party service
+// needed, keeping the whole feature self-contained on Vercel serverless.
+model Conversation {
+  id        String   @id @default(cuid())
+  listingId String?
+  listing   Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  buyerId   String
+  buyer     User     @relation("BuyerConversations", fields: [buyerId], references: [id])
+  sellerId  String
+  seller    User     @relation("SellerConversations", fields: [sellerId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  messages  Message[]
+  blockedByBuyer  Boolean @default(false) // buyer blocked the seller in this conversation
+  blockedBySeller Boolean @default(false) // seller blocked the buyer in this conversation
+
+  @@unique([listingId, buyerId, sellerId])
+  @@index([buyerId])
+  @@index([sellerId])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id])
+  body           String // caption/text; can be empty for image/audio messages
+  type           String       @default("text") // text | image | audio
+  attachmentUrl  String? // Vercel Blob URL for image/audio messages
+  read           Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+}
+// Tracks a Thawani checkout session from creation until fulfillment, so the
+// redirect-back callback knows what to fulfill once payment is confirmed.
+// Subscriptions are the only paid product — no per-booking or per-listing-credit
+// payments — so "subscription" is the only kind in practice today.
+model PendingPayment {
+  id               String   @id @default(cuid())
+  kind             String // subscription
+  payload          String // JSON-encoded data needed to fulfill (userId, planId, interval)
+  thawaniSessionId String?
+  status           String   @default("pending") // pending | fulfilled | failed
+  createdAt        DateTime @default(now())
+}
