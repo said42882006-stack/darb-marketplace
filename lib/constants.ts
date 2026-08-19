@@ -146,3 +146,30 @@ export const PLANS: Plan[] = [
     ],
   },
 ];
+
+// A single, separate subscription for owning a "محل" storefront profile —
+// independent of the listing PLANS above (gated by User.shopSubscriptionExpiresAt,
+// not a Subscriber row). Prices mirror the mobile app's lib/constants.ts —
+// keep both in sync if you change them.
+export const SHOP_PLAN = {
+  id: "shop" as const,
+  name: "اشتراك المحلات",
+  nameEn: "Shop Subscription",
+  monthlyPriceOMR: 12,
+  yearlyPriceOMR: 120,
+  maxProducts: 100,
+  features: [
+    "صفحة محل خاصة بك بتصميم شبيه بصفحات انستقرام",
+    "عرض حتى ١٠٠ منتج، مع كل التفاصيل تحت كل منتج",
+    "صورة غلاف وشعار وموقع ووصف لمحلك",
+    "اتصال وواتساب ودردشة مباشرة من صفحة المحل",
+    "ظهور محلك ضمن قسم \"محلات\" لكل مستخدمي التطبيق",
+  ],
+  featuresEn: [
+    "Your own shop page, styled like an Instagram profile",
+    "List up to 100 products, with full details under each",
+    "Cover photo, logo, location, and description for your shop",
+    "Call, WhatsApp, and direct chat from your shop page",
+    "Your shop appears in the \"Shops\" category to every app user",
+  ],
+};

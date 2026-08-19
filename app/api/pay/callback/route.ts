@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
   }
   if (pending.status === "fulfilled") {
     const payload = JSON.parse(pending.payload);
-    const redirect = pending.kind === "booking" ? `/listing/${payload.listingId}` : "/post";
+    const redirect = pending.kind === "booking" ? `/listing/${payload.listingId}` : pending.kind === "shop_subscription" ? "/shop/edit" : "/post";
     return NextResponse.redirect(`${base}${redirect}?paid=1`);
   }
   if (!pending.thawaniSessionId) {

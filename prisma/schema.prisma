@@ -25,11 +25,13 @@ model User {
   verifyTokenExpiry DateTime?
   phoneVerified     Boolean   @default(true) // always true at creation — phone is verified before the account exists
   pushToken         String? // Expo push token from the mobile app, used to notify about new chat messages
+  shopSubscriptionExpiresAt DateTime? // separate from the regular listing Subscriber plans — a user can hold both independently
   createdAt DateTime @default(now())
 
   listings    Listing[]
   subscribers Subscriber[]
   listingCredits ListingCredit[]
+  shop                Shop?
   buyerConversations  Conversation[] @relation("BuyerConversations")
   sellerConversations Conversation[] @relation("SellerConversations")
   messages            Message[]
@@ -134,6 +136,8 @@ model Conversation {
   id        String   @id @default(cuid())
   listingId String?
   listing   Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  shopId    String? // set instead of listingId for a conversation started from a shop's profile page
+  shop      Shop?    @relation(fields: [shopId], references: [id], onDelete: SetNull)
   buyerId   String
   buyer     User     @relation("BuyerConversations", fields: [buyerId], references: [id])
   sellerId  String
@@ -147,6 +151,7 @@ model Conversation {
   mutedBySeller   Boolean @default(false) // seller muted push notifications for this conversation
 
   @@unique([listingId, buyerId, sellerId])
+  @@unique([shopId, buyerId, sellerId])
   @@index([buyerId])
   @@index([sellerId])
 }
@@ -174,9 +179,45 @@ model Message {
 // payments — so "subscription" is the only kind in practice today.
 model PendingPayment {
   id               String   @id @default(cuid())
-  kind             String // subscription
+  kind             String // subscription | single_listing | shop_subscription
   payload          String // JSON-encoded data needed to fulfill (userId, planId, interval)
   thawaniSessionId String?
   status           String   @default("pending") // pending | fulfilled | failed
   createdAt        DateTime @default(now())
+}
+
+// A subscriber-owned storefront ("محل") — one per user, holding its own
+// catalog of products. Independent of the regular Listing/Subscriber system:
+// gated by User.shopSubscriptionExpiresAt instead of a Subscriber row.
+model Shop {
+  id          String   @id @default(cuid())
+  ownerId     String   @unique
+  owner       User     @relation(fields: [ownerId], references: [id])
+  name        String
+  description String
+  coverPhoto  String?
+  avatar      String?
+  location    String?
+  lat         Float?
+  lng         Float?
+  ownerPhone  String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products      ShopProduct[]
+  conversations Conversation[]
+}
+
+model ShopProduct {
+  id          String   @id @default(cuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name        String
+  price       Float
+  description String // free-form "كل التفاصيل" — a shop can sell anything, so no fixed attribute schema
+  images      String   @default("[]") // JSON-stringified array of image URLs, same convention as Listing.images
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([shopId])
 }

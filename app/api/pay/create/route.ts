@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasLiveThawaniKey, createCheckoutSession, omrToBaisa } from "@/lib/thawani";
-import { PLANS, SINGLE_LISTING_PRICE_OMR } from "@/lib/constants";
+import { PLANS, SINGLE_LISTING_PRICE_OMR, SHOP_PLAN } from "@/lib/constants";
 import { resolveUserId } from "@/lib/mobileAuth";
 import { parsePhoneNumber } from "@/lib/countries";
 import { getLocalPrice } from "@/lib/countryPricing";
@@ -35,13 +35,24 @@ function resolvePurchase(kind: string, body: any, userId: string | undefined, co
       payload: { userId },
     };
   }
+  if (kind === "shop_subscription") {
+    const interval = body.interval === "yearly" ? "yearly" : "monthly";
+    const basePriceOMR = interval === "yearly" ? SHOP_PLAN.yearlyPriceOMR : SHOP_PLAN.monthlyPriceOMR;
+    const local = getLocalPrice(basePriceOMR, countryCode);
+    return {
+      name: `${SHOP_PLAN.name} - ${interval === "yearly" ? "سنوي" : "شهري"} (${local.displayAmount} ${local.currency})`,
+      amountOMR: local.omrCharged,
+      localPrice: local,
+      payload: { userId, interval },
+    };
+  }
   return null;
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const { kind } = body;
-  if (kind !== "subscription" && kind !== "single_listing") {
+  if (kind !== "subscription" && kind !== "single_listing" && kind !== "shop_subscription") {
     return NextResponse.json({ success: false, message: "نوع عملية غير معروف" }, { status: 400 });
   }
 

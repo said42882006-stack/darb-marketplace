@@ -15,6 +15,15 @@ export async function fulfillPendingPayment(pendingId: string) {
     return { success: true, kind: "single_listing", creditId: credit.id, redirect: "/post" };
   }
 
+  if (pending.kind === "shop_subscription") {
+    const interval: "monthly" | "yearly" = payload.interval === "yearly" ? "yearly" : "monthly";
+    const days = interval === "yearly" ? 365 : 30;
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    await prisma.user.update({ where: { id: payload.userId }, data: { shopSubscriptionExpiresAt: expiresAt } });
+    await prisma.pendingPayment.update({ where: { id: pendingId }, data: { status: "fulfilled" } });
+    return { success: true, kind: "shop_subscription", redirect: "/shop/edit" };
+  }
+
   if (pending.kind !== "subscription") return { success: false, message: "نوع عملية غير مدعوم" };
 
   const plan = PLANS.find((p) => p.id === payload.planId);
