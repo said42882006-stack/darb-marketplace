@@ -39,7 +39,7 @@ async function ShopDirectory({ category }: { category: (typeof CATEGORY_MAP)[str
             <ShopCard
               key={s.id}
               shop={{
-                id: s.id, name: s.name, location: s.location, coverPhoto: s.coverPhoto, avatar: s.avatar,
+                id: s.id, name: s.name, location: s.location, coverPhoto: s.coverPhoto, avatar: s.avatar, category: s.category,
                 subscriptionActive: !!s.owner.shopSubscriptionExpiresAt && s.owner.shopSubscriptionExpiresAt > now,
                 productCount: s._count.products,
               }}

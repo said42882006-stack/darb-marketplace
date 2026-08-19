@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/mobileAuth";
 
 function shopSummary(shop: {
-  id: string; name: string; location: string | null; coverPhoto: string | null; avatar: string | null;
+  id: string; name: string; location: string | null; coverPhoto: string | null; avatar: string | null; category: string | null;
   owner: { shopSubscriptionExpiresAt: Date | null };
   _count: { products: number };
 }) {
@@ -14,6 +14,7 @@ function shopSummary(shop: {
     location: shop.location,
     coverPhoto: shop.coverPhoto,
     avatar: shop.avatar,
+    category: shop.category,
     subscriptionActive: !!expiresAt && expiresAt > new Date(),
     productCount: shop._count.products,
   };
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: "عندك محل مسجّل مسبقاً" }, { status: 409 });
   }
 
-  const { name, description, coverPhoto, avatar, location, lat, lng, ownerPhone } = await req.json();
+  const { name, description, coverPhoto, avatar, location, lat, lng, ownerPhone, category, workingHours } = await req.json();
   if (!name?.trim() || !description?.trim() || !location?.trim()) {
     return NextResponse.json({ success: false, message: "الحقول المطلوبة غير مكتملة" }, { status: 400 });
   }
@@ -72,6 +73,8 @@ export async function POST(req: NextRequest) {
       lat: typeof lat === "number" ? lat : null,
       lng: typeof lng === "number" ? lng : null,
       ownerPhone: ownerPhone || user.phone,
+      category: category || null,
+      workingHours: workingHours?.trim() || null,
     },
   });
 
@@ -80,7 +83,8 @@ export async function POST(req: NextRequest) {
     shop: {
       id: shop.id, ownerId: shop.ownerId, name: shop.name, description: shop.description,
       coverPhoto: shop.coverPhoto, avatar: shop.avatar, location: shop.location, lat: shop.lat, lng: shop.lng,
-      ownerPhone: shop.ownerPhone, subscriptionActive: true, createdAt: shop.createdAt,
+      ownerPhone: shop.ownerPhone, category: shop.category, workingHours: shop.workingHours,
+      subscriptionActive: true, createdAt: shop.createdAt,
     },
   });
 }

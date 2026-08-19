@@ -26,6 +26,7 @@ model User {
   phoneVerified     Boolean   @default(true) // always true at creation — phone is verified before the account exists
   pushToken         String? // Expo push token from the mobile app, used to notify about new chat messages
   shopSubscriptionExpiresAt DateTime? // separate from the regular listing Subscriber plans — a user can hold both independently
+  hasUsedShopFreeMonth Boolean @default(false) // tracks the one-time "أول شهر مجانًا" shop promo regardless of later expiry/resubscribe cycles, so it can only ever be claimed once
   createdAt DateTime @default(now())
 
   listings    Listing[]
@@ -201,6 +202,8 @@ model Shop {
   lat         Float?
   lng         Float?
   ownerPhone  String
+  category      String?  // broad shop type (e.g. "ملابس وأزياء") — lets a browsing customer tell what the shop sells at a glance, regardless of what kind of goods it carries
+  workingHours  String?  // free text, e.g. "يوميًا 9ص - 10م" — deliberately unstructured so it fits any business's schedule
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -216,6 +219,7 @@ model ShopProduct {
   price       Float
   description String // free-form "كل التفاصيل" — a shop can sell anything, so no fixed attribute schema
   images      String   @default("[]") // JSON-stringified array of image URLs, same convention as Listing.images
+  available   Boolean  @default(true) // false = "غير متوفر حاليًا" — a single universal in/out-of-stock flag that fits any kind of goods
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

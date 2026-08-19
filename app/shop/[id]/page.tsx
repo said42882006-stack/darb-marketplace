@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { MapPin, ChevronLeft, BadgeCheck, Store } from "lucide-react";
+import { MapPin, ChevronLeft, BadgeCheck, Store, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { SHOP_CATEGORIES } from "@/lib/constants";
 import ContactPanel from "@/components/ContactPanel";
 import ShopProductCard from "@/components/ShopProductCard";
 
@@ -73,10 +74,23 @@ export default async function ShopPage({ params }: { params: { id: string } }) {
             {subscriptionActive && <BadgeCheck className="w-5 h-5 text-teal" />}
           </div>
 
+          {shop.category && (
+            <span className="text-xs font-semibold text-teal bg-teal/10 rounded-full px-2.5 py-1 w-fit">
+              {SHOP_CATEGORIES.find((c) => c.value === shop.category)?.label ?? shop.category}
+            </span>
+          )}
+
           {shop.location && (
             <div className="flex items-center gap-1.5 text-sm text-ink">
               <MapPin className="w-4 h-4 text-teal" />
               <span>{shop.location}</span>
+            </div>
+          )}
+
+          {shop.workingHours && (
+            <div className="flex items-center gap-1.5 text-sm text-ink">
+              <Clock className="w-4 h-4 text-teal" />
+              <span>{shop.workingHours}</span>
             </div>
           )}
 
@@ -90,7 +104,7 @@ export default async function ShopPage({ params }: { params: { id: string } }) {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {shop.products.map((p) => (
-                <ShopProductCard key={p.id} product={{ id: p.id, name: p.name, price: p.price, images: p.images }} />
+                <ShopProductCard key={p.id} product={{ id: p.id, name: p.name, price: p.price, images: p.images, available: p.available }} />
               ))}
             </div>
           )}

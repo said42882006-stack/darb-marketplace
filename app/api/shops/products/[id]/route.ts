@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
   return NextResponse.json({
     success: true,
-    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images },
+    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images, available: product.available },
     shop: {
       id: product.shop.id, ownerId: product.shop.ownerId, name: product.shop.name, avatar: product.shop.avatar,
       ownerPhone: product.shop.ownerPhone, subscriptionActive,
@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   const auth = await requireOwnedProduct(req, params.id);
   if (auth.error) return auth.error;
 
-  const { name, price, description, images } = await req.json();
+  const { name, price, description, images, available } = await req.json();
   if (!name?.trim() || !description?.trim() || typeof price !== "number") {
     return NextResponse.json({ success: false, message: "الحقول المطلوبة غير مكتملة" }, { status: 400 });
   }
@@ -50,12 +50,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       price,
       description: description.trim(),
       images: JSON.stringify(Array.isArray(images) ? images : []),
+      available: available !== false,
     },
   });
 
   return NextResponse.json({
     success: true,
-    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images },
+    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images, available: product.available },
   });
 }
 

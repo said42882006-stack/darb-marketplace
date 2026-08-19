@@ -61,8 +61,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: "يجب تسجيل الدخول" }, { status: 401 });
   }
 
-  const buyer = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } });
+  const buyer = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true, hasUsedShopFreeMonth: true } });
   const countryCode = buyer?.phone ? parsePhoneNumber(buyer.phone).country.code : "OM";
+
+  // "أول شهر مجانًا" — a brand-new shop subscriber on the monthly plan skips
+  // payment entirely rather than going through Thawani/mock-confirm for a
+  // zero-amount charge (most gateways reject those anyway). Claimed exactly
+  // once per user via hasUsedShopFreeMonth, independent of later expiry or
+  // resubscribe cycles.
+  const interval = body.interval === "yearly" ? "yearly" : "monthly";
+  if (kind === "shop_subscription" && interval === "monthly" && buyer && !buyer.hasUsedShopFreeMonth) {
+    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { shopSubscriptionExpiresAt: expiresAt, hasUsedShopFreeMonth: true },
+    });
+    return NextResponse.json({ success: true, free: true, redirect: "/shop/edit" });
+  }
 
   const purchase = resolvePurchase(kind, body, userId, countryCode);
   if (!purchase) {

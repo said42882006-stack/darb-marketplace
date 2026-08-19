@@ -21,10 +21,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     shop: {
       id: shop.id, ownerId: shop.ownerId, name: shop.name, description: shop.description,
       coverPhoto: shop.coverPhoto, avatar: shop.avatar, location: shop.location, lat: shop.lat, lng: shop.lng,
-      ownerPhone: shop.ownerPhone, subscriptionActive, createdAt: shop.createdAt,
+      ownerPhone: shop.ownerPhone, category: shop.category, workingHours: shop.workingHours,
+      subscriptionActive, createdAt: shop.createdAt,
     },
     products: shop.products.map((p) => ({
-      id: p.id, shopId: p.shopId, name: p.name, price: p.price, description: p.description, images: p.images,
+      id: p.id, shopId: p.shopId, name: p.name, price: p.price, description: p.description, images: p.images, available: p.available,
     })),
   });
 }
@@ -53,7 +54,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     );
   }
 
-  const { name, description, coverPhoto, avatar, location, lat, lng, ownerPhone } = await req.json();
+  const { name, description, coverPhoto, avatar, location, lat, lng, ownerPhone, category, workingHours } = await req.json();
   if (!name?.trim() || !description?.trim() || !location?.trim()) {
     return NextResponse.json({ success: false, message: "الحقول المطلوبة غير مكتملة" }, { status: 400 });
   }
@@ -69,6 +70,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       lat: typeof lat === "number" ? lat : null,
       lng: typeof lng === "number" ? lng : null,
       ownerPhone: ownerPhone || undefined,
+      category: category || null,
+      workingHours: workingHours?.trim() || null,
     },
   });
 
@@ -77,7 +80,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     shop: {
       id: shop.id, ownerId: shop.ownerId, name: shop.name, description: shop.description,
       coverPhoto: shop.coverPhoto, avatar: shop.avatar, location: shop.location, lat: shop.lat, lng: shop.lng,
-      ownerPhone: shop.ownerPhone, subscriptionActive: true, createdAt: shop.createdAt,
+      ownerPhone: shop.ownerPhone, category: shop.category, workingHours: shop.workingHours,
+      subscriptionActive: true, createdAt: shop.createdAt,
     },
   });
 }

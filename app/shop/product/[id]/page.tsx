@@ -60,9 +60,14 @@ export default async function ProductPage({ params }: { params: { id: string } }
         )}
 
         <div className="p-6 flex flex-col gap-4">
-          <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-bold text-teal font-num">{product.price}</span>
-            <span className="text-sm text-muted">ر.ع.</span>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold text-teal font-num">{product.price}</span>
+              <span className="text-sm text-muted">ر.ع.</span>
+            </div>
+            {!product.available && (
+              <span className="text-xs font-bold text-white bg-ink/80 rounded-full px-3 py-1">غير متوفر حاليًا</span>
+            )}
           </div>
 
           <h1 className="text-xl font-display font-bold text-navy">{product.name}</h1>

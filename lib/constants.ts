@@ -165,17 +165,35 @@ export const SHOP_PLAN = {
   yearlyPriceOMR: 120,
   maxProducts: 100,
   features: [
+    "أول شهر مجانًا لكل مشترك جديد",
     "صفحة محل خاصة بك بتصميم شبيه بصفحات انستقرام",
     "عرض حتى ١٠٠ منتج، مع كل التفاصيل تحت كل منتج",
-    "صورة غلاف وشعار وموقع ووصف لمحلك",
+    "صورة غلاف وشعار وموقع ووصف وساعات عمل لمحلك",
     "اتصال وواتساب ودردشة مباشرة من صفحة المحل",
     "ظهور محلك ضمن قسم \"محلات\" لكل مستخدمي التطبيق",
   ],
   featuresEn: [
+    "First month free for every new subscriber",
     "Your own shop page, styled like an Instagram profile",
     "List up to 100 products, with full details under each",
-    "Cover photo, logo, location, and description for your shop",
+    "Cover photo, logo, location, description, and working hours",
     "Call, WhatsApp, and direct chat from your shop page",
     "Your shop appears in the \"Shops\" category to every app user",
   ],
 };
+
+// A broad shop type — not a fixed attribute schema (a shop can carry any mix
+// of goods), just enough for a browsing customer to tell at a glance what
+// kind of shop it is before opening the page.
+export const SHOP_CATEGORIES = [
+  { value: "clothing", label: "ملابس وأزياء", labelEn: "Clothing & Fashion" },
+  { value: "electronics", label: "إلكترونيات وأجهزة", labelEn: "Electronics & Devices" },
+  { value: "home", label: "أدوات منزلية", labelEn: "Home Goods" },
+  { value: "beauty", label: "مستحضرات تجميل وعناية", labelEn: "Beauty & Care" },
+  { value: "food", label: "مواد غذائية", labelEn: "Food & Groceries" },
+  { value: "gifts", label: "هدايا وتحف", labelEn: "Gifts & Antiques" },
+  { value: "accessories", label: "إكسسوارات ومجوهرات", labelEn: "Accessories & Jewelry" },
+  { value: "furniture", label: "أثاث وديكور", labelEn: "Furniture & Decor" },
+  { value: "sports", label: "رياضة ولياقة", labelEn: "Sports & Fitness" },
+  { value: "other", label: "أخرى", labelEn: "Other" },
+] as const;
