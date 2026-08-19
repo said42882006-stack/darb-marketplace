@@ -11,8 +11,45 @@ import { parsePhoneNumber } from "@/lib/countries";
 import CategoryNav from "@/components/CategoryNav";
 import Filters from "@/components/Filters";
 import ListingCard from "@/components/ListingCard";
+import ShopCard from "@/components/ShopCard";
 
 export const dynamic = "force-dynamic";
+
+// A "محل" isn't a list of individual listings — it's a directory of
+// storefronts, each opening into its own Instagram-style profile page (see
+// app/shop/[id]/page.tsx). Rendered inline here (rather than a full early
+// return) so it still gets the same breadcrumb/hero/CategoryNav chrome as
+// every other category page.
+async function ShopDirectory({ category }: { category: (typeof CATEGORY_MAP)[string] }) {
+  const shops = await prisma.shop.findMany({
+    include: { owner: { select: { shopSubscriptionExpiresAt: true } }, _count: { select: { products: true } } },
+    orderBy: { createdAt: "desc" },
+    take: 60,
+  });
+  const now = new Date();
+
+  return (
+    <>
+      <p className="text-sm text-muted">{shops.length} محل متاح</p>
+      {shops.length === 0 ? (
+        <div className="text-center py-16 text-muted">ما فيه محلات مسجّلة بعد.</div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+          {shops.map((s) => (
+            <ShopCard
+              key={s.id}
+              shop={{
+                id: s.id, name: s.name, location: s.location, coverPhoto: s.coverPhoto, avatar: s.avatar,
+                subscriptionActive: !!s.owner.shopSubscriptionExpiresAt && s.owner.shopSubscriptionExpiresAt > now,
+                productCount: s._count.products,
+              }}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default async function CategoryPage({
   params,
@@ -26,27 +63,32 @@ export default async function CategoryPage({
 
   const { sort } = searchParams;
 
-  // Every listing only shows to users from the same country, derived from
-  // the viewer's own registered phone number. Logged-out visitors default
-  // to Oman (the app's home market).
-  const session = await getServerSession(authOptions);
-  let viewerCountry = "OM";
-  if ((session?.user as any)?.id) {
-    const viewer = await prisma.user.findUnique({ where: { id: (session!.user as any).id }, select: { phone: true } });
-    if (viewer?.phone) viewerCountry = parsePhoneNumber(viewer.phone).country.code;
+  // A shop category has no Listing rows at all — skip the listing-specific
+  // lookups entirely (ShopDirectory below runs its own query).
+  let listings: Awaited<ReturnType<typeof prisma.listing.findMany>> = [];
+  if (!category.isShop) {
+    // Every listing only shows to users from the same country, derived from
+    // the viewer's own registered phone number. Logged-out visitors default
+    // to Oman (the app's home market).
+    const session = await getServerSession(authOptions);
+    let viewerCountry = "OM";
+    if ((session?.user as any)?.id) {
+      const viewer = await prisma.user.findUnique({ where: { id: (session!.user as any).id }, select: { phone: true } });
+      if (viewer?.phone) viewerCountry = parsePhoneNumber(viewer.phone).country.code;
+    }
+
+    // buildListingWhere expects a URLSearchParams-like getter — searchParams
+    // here is a plain object, so wrap it.
+    const paramsGetter = { get: (key: string) => searchParams[key] ?? null };
+    const where = { ...buildListingWhere(category.id, paramsGetter), country: viewerCountry };
+
+    const orderBy: any[] = [{ priority: "desc" as const }];
+    if (sort === "price_asc") orderBy.push({ price: "asc" as const });
+    else if (sort === "price_desc") orderBy.push({ price: "desc" as const });
+    else orderBy.push({ createdAt: "desc" as const });
+
+    listings = await prisma.listing.findMany({ where, orderBy, take: 60 });
   }
-
-  // buildListingWhere expects a URLSearchParams-like getter — searchParams
-  // here is a plain object, so wrap it.
-  const paramsGetter = { get: (key: string) => searchParams[key] ?? null };
-  const where = { ...buildListingWhere(category.id, paramsGetter), country: viewerCountry };
-
-  const orderBy: any[] = [{ priority: "desc" as const }];
-  if (sort === "price_asc") orderBy.push({ price: "asc" as const });
-  else if (sort === "price_desc") orderBy.push({ price: "desc" as const });
-  else orderBy.push({ createdAt: "desc" as const });
-
-  const listings = await prisma.listing.findMany({ where, orderBy, take: 60 });
 
   return (
     <div key={category.id} className="max-w-6xl mx-auto px-4 py-6 flex flex-col gap-5 animate-fadeIn">
@@ -72,18 +114,24 @@ export default async function CategoryPage({
         </div>
       </div>
 
-      <Filters category={category} searchParams={searchParams} />
-
-      <p className="text-sm text-muted">{listings.length} إعلان متاح</p>
-
-      {listings.length === 0 ? (
-        <div className="text-center py-16 text-muted">لا توجد إعلانات مطابقة لهذا البحث حالياً.</div>
+      {category.isShop ? (
+        <ShopDirectory category={category} />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {listings.map((l) => (
-            <ListingCard key={l.id} listing={l} />
-          ))}
-        </div>
+        <>
+          <Filters category={category} searchParams={searchParams} />
+
+          <p className="text-sm text-muted">{listings.length} إعلان متاح</p>
+
+          {listings.length === 0 ? (
+            <div className="text-center py-16 text-muted">لا توجد إعلانات مطابقة لهذا البحث حالياً.</div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {listings.map((l) => (
+                <ListingCard key={l.id} listing={l} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );

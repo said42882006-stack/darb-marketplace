@@ -18,5 +18,6 @@ export const CATEGORY_IMAGES: Record<string, string> = {
   cranes: IMG("photo-1703130931523-5113aa0d4c3c"), // flatbed tow truck
   heavy_equipment: IMG("photo-1495036019936-220b29b930ea"), // excavator
   caravan: IMG("photo-1592351763700-b9b35a6465ea"), // RV/caravan
+  shop: IMG("photo-1523368749929-6b2bf370dbf8"), // colorful boutique storefront exterior
   other: IMG("photo-1760625345932-448b852afdf9"), // flea market / assorted items
 };

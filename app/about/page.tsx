@@ -18,6 +18,7 @@ const CATEGORY_BLURBS: Record<string, string> = {
   cranes: "سطحات ورافعات نقل سيارات، جاهزة وقت الحاجة أينما كنت.",
   heavy_equipment: "حفارات ولودرات ورافعات شوكية ومعدات إنشائية، للإيجار أو للبيع.",
   caravan: "كرفانات بأحجام مختلفة لرحلاتك ومغامراتك — إيجارًا أو تملّكًا.",
+  shop: "افتح محلك الخاص واعرض منتجاتك بصفحة شبيهة بانستقرام، بكل التفاصيل تحت كل منتج.",
   other: "أي شيء آخر يستحق إعلانًا — قسم مفتوح لكل ما لا يقع ضمن الفئات الأخرى.",
 };
 
@@ -58,7 +59,7 @@ export default function AboutPage() {
       {/* Categories */}
       <div className="flex flex-col gap-5">
         <div className="text-center">
-          <h2 className="text-2xl font-display font-bold text-navy mb-2">١٤ قسمًا، كل شيء تحت سقف واحد</h2>
+          <h2 className="text-2xl font-display font-bold text-navy mb-2">١٥ قسمًا، كل شيء تحت سقف واحد</h2>
           <p className="text-sm text-muted">من العقارات إلى المعدات الثقيلة — تصفّح، قارن، وتواصل مباشرة</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

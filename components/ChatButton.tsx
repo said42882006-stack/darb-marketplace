@@ -5,21 +5,22 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { MessageCircle, Loader2 } from "lucide-react";
 
-export default function ChatButton({ listingId }: { listingId: string }) {
+export default function ChatButton({ listingId, shopId }: { listingId?: string; shopId?: string }) {
   const { data: session } = useSession();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
   const start = async () => {
+    const next = shopId ? `/shop/${shopId}` : `/listing/${listingId}`;
     if (!session?.user) {
-      router.push(`/login?next=/listing/${listingId}`);
+      router.push(`/login?next=${next}`);
       return;
     }
     setLoading(true);
     const res = await fetch("/api/chat/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ listingId }),
+      body: JSON.stringify(shopId ? { shopId } : { listingId }),
     });
     const data = await res.json();
     setLoading(false);

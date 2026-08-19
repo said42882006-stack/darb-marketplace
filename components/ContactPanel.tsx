@@ -2,9 +2,23 @@ import { Phone, MessageCircle as WhatsAppIcon } from "lucide-react";
 import { toWhatsAppDigits } from "@/lib/phone";
 import ChatButton from "./ChatButton";
 
-export default function ContactPanel({ phone, title, listingId }: { phone: string | null; title: string; listingId: string }) {
+export default function ContactPanel({
+  phone, title, listingId, shopId, kind = "listing",
+}: {
+  phone: string | null;
+  title: string;
+  listingId?: string;
+  shopId?: string;
+  kind?: "listing" | "shop" | "product";
+}) {
   const waDigits = phone ? toWhatsAppDigits(phone) : null;
-  const waMessage = encodeURIComponent(`مرحباً، شفت إعلانك "${title}" في شامل وحاب أستفسر عنه.`);
+  const waMessage = encodeURIComponent(
+    kind === "shop"
+      ? `مرحباً، شفت محلك "${title}" في شامل وحاب أستفسر.`
+      : kind === "product"
+        ? `مرحباً، شفت منتجك "${title}" في شامل وحاب أستفسر عنه.`
+        : `مرحباً، شفت إعلانك "${title}" في شامل وحاب أستفسر عنه.`
+  );
 
   return (
     <div className="flex gap-3">
@@ -28,7 +42,7 @@ export default function ContactPanel({ phone, title, listingId }: { phone: strin
           </a>
         </>
       )}
-      <ChatButton listingId={listingId} />
+      <ChatButton listingId={listingId} shopId={shopId} />
     </div>
   );
 }

@@ -134,7 +134,7 @@ export default async function HomePage({
           <div className="rounded-2xl bg-white border border-line p-6 flex flex-col items-center text-center gap-3">
             <Search className="w-10 h-10 text-teal" strokeWidth={1.5} />
             <h3 className="font-bold text-lg text-navy">ابحث . تواصل . استأجر أو اشترِ</h3>
-            <p className="text-sm text-muted">تصفّح الإعلانات بأقسامها الأربعة عشر، وتواصل مع المعلن مباشرة عبر الاتصال أو واتساب.</p>
+            <p className="text-sm text-muted">تصفّح الإعلانات بأقسامها الخمسة عشر، وتواصل مع المعلن مباشرة عبر الاتصال أو واتساب.</p>
             <Link href="#categories" className="mt-1 rounded-xl px-6 py-2.5 font-bold bg-navy text-white hover:bg-navy-deep transition-colors">
               تصفّح الأقسام
             </Link>

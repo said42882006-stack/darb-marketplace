@@ -2,6 +2,7 @@ export type CategoryId =
   | "real_estate" | "land" | "chalets" | "resorts" | "hotels"
   | "cars" | "bikes" | "boats"
   | "mandoob" | "transport" | "cranes" | "heavy_equipment" | "caravan"
+  | "shop"
   | "other";
 
 export interface CategoryDef {
@@ -14,6 +15,10 @@ export interface CategoryDef {
   isRoute: boolean; // true => uses from/to instead of a single location
   hasWaypoint?: boolean; // adds a third "passing through" point between departure and destination
   gradient: string;
+  // A shop category isn't a list of individual Listing rows — it's a
+  // directory of Shop storefronts, each with its own product catalog. See
+  // app/category/[slug]/page.tsx and app/shop/[id]/page.tsx.
+  isShop?: boolean;
 }
 
 export const CATEGORIES: CategoryDef[] = [
@@ -30,6 +35,7 @@ export const CATEGORIES: CategoryDef[] = [
   { id: "cranes", label: "رافعات ونش سيارات", labelEn: "Tow Trucks & Car Cranes", labelSingular: "رافعة", unit: "للرحلة", unitEn: "/ trip", isRoute: true, gradient: "linear-gradient(135deg,#B5651D,#4A2A0C)" },
   { id: "heavy_equipment", label: "معدات ثقيلة", labelEn: "Heavy Equipment", labelSingular: "معدة", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#6B6B4A,#2A2A1B)" },
   { id: "caravan", label: "كرفان", labelEn: "Caravan", labelSingular: "كرفان", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#8C6E4A,#3A2C18)" },
+  { id: "shop", label: "محلات", labelEn: "Shops", labelSingular: "محل", unit: "", unitEn: "", isRoute: false, isShop: true, gradient: "linear-gradient(135deg,#2F6F6B,#0F3230)" },
   { id: "other", label: "أخرى", labelEn: "Other", labelSingular: "عنصر", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#6B6B6B,#2B2B2B)" },
 ];
 

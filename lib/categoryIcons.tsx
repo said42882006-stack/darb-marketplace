@@ -2,7 +2,7 @@ import {
   Building2, Trees, Palmtree, Waves, BedDouble,
   Car, Bike, Sailboat,
   UserRound, Truck, Construction, HardHat, Warehouse,
-  Boxes, LucideIcon,
+  Boxes, LucideIcon, Store,
 } from "lucide-react";
 import { CategoryId } from "./constants";
 
@@ -20,5 +20,6 @@ export const CATEGORY_ICONS: Record<CategoryId, LucideIcon> = {
   cranes: Construction,
   heavy_equipment: HardHat,
   caravan: Warehouse,
+  shop: Store,
   other: Boxes,
 };
