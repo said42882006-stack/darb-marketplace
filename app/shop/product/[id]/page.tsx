@@ -32,11 +32,12 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 export default async function ProductPage({ params }: { params: { id: string } }) {
   const product = await prisma.shopProduct.findUnique({
     where: { id: params.id },
-    include: { shop: true },
+    include: { shop: { include: { owner: { select: { shopSubscriptionExpiresAt: true } } } } },
   });
   if (!product) notFound();
 
   const images = parseImages(product.images);
+  const shopActive = !!product.shop.owner.shopSubscriptionExpiresAt && product.shop.owner.shopSubscriptionExpiresAt > new Date();
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6">
@@ -91,7 +92,13 @@ export default async function ProductPage({ params }: { params: { id: string } }
           <h2 className="text-sm font-bold text-navy border-t border-line pt-4">كل التفاصيل</h2>
           <p className="text-sm leading-relaxed text-ink">{product.description}</p>
 
-          <ContactPanel phone={product.shop.ownerPhone} title={product.name} shopId={product.shop.id} kind="product" />
+          {shopActive ? (
+            <ContactPanel phone={product.shop.ownerPhone} title={product.name} shopId={product.shop.id} kind="product" />
+          ) : (
+            <div className="text-center text-sm font-semibold text-white bg-amber rounded-xl py-2.5">
+              هذا المحل غير نشط حاليًا — اشتراك المالك منتهٍ
+            </div>
+          )}
         </div>
       </div>
     </div>

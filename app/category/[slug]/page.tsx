@@ -21,12 +21,15 @@ export const dynamic = "force-dynamic";
 // return) so it still gets the same breadcrumb/hero/CategoryNav chrome as
 // every other category page.
 async function ShopDirectory({ category }: { category: (typeof CATEGORY_MAP)[string] }) {
+  const now = new Date();
+  // Mirrors buildListingWhere's expiresAt filter — a lapsed subscription
+  // shouldn't leave the shop in the public directory forever.
   const shops = await prisma.shop.findMany({
+    where: { owner: { shopSubscriptionExpiresAt: { gt: now } } },
     include: { owner: { select: { shopSubscriptionExpiresAt: true } }, _count: { select: { products: true } } },
     orderBy: { createdAt: "desc" },
     take: 60,
   });
-  const now = new Date();
 
   return (
     <>

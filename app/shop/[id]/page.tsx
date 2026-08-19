@@ -96,7 +96,13 @@ export default async function ShopPage({ params }: { params: { id: string } }) {
 
           <p className="text-sm leading-relaxed text-ink border-t border-line pt-4">{shop.description}</p>
 
-          <ContactPanel phone={shop.ownerPhone} title={shop.name} shopId={shop.id} kind="shop" />
+          {subscriptionActive ? (
+            <ContactPanel phone={shop.ownerPhone} title={shop.name} shopId={shop.id} kind="shop" />
+          ) : (
+            <div className="text-center text-sm font-semibold text-white bg-amber rounded-xl py-2.5">
+              هذا المحل غير نشط حاليًا — اشتراك المالك منتهٍ
+            </div>
+          )}
 
           <h2 className="text-sm font-bold text-navy border-t border-line pt-4">المنتجات ({shop.products.length})</h2>
           {shop.products.length === 0 ? (

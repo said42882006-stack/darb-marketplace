@@ -24,8 +24,15 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim();
 
+  // Mirrors buildListingWhere's expiresAt filter — a shop whose subscription
+  // has lapsed shouldn't stay in the public directory forever just because
+  // it was active once. It's still reachable by direct link (GET /api/shops/:id
+  // keeps returning it) so an old favorite/share link doesn't just 404.
   const shops = await prisma.shop.findMany({
-    where: q ? { name: { contains: q, mode: "insensitive" } } : undefined,
+    where: {
+      owner: { shopSubscriptionExpiresAt: { gt: new Date() } },
+      ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+    },
     include: { owner: { select: { shopSubscriptionExpiresAt: true } }, _count: { select: { products: true } } },
     orderBy: { createdAt: "desc" },
     take: 60,

@@ -55,7 +55,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     success: true,
     otherUserName: otherUser.name,
     otherUserPhoto: otherUser.photo,
-    listingTitle: conversation.listing?.title ?? (conversation.shopId ? null : "إعلان محذوف"),
+    // Once either side is deleted, listingId/shopId go null via onDelete:
+    // SetNull — at that point we can no longer tell which one it used to be,
+    // so the message stays generic instead of confidently guessing "listing".
+    listingTitle: conversation.listing?.title ?? (conversation.listingId || conversation.shopId ? null : "إعلان أو محل محذوف"),
     listingId: conversation.listingId,
     shopId: conversation.shopId,
     shopName: conversation.shop?.name ?? null,
