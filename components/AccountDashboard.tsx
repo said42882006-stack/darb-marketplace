@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { User, Trash2, CreditCard, CheckCircle2, Clock } from "lucide-react";
+import { User, Trash2, Pencil, CreditCard, CheckCircle2, Clock } from "lucide-react";
 import { CATEGORY_MAP } from "@/lib/constants";
 import PhoneOtpForm from "./PhoneOtpForm";
 import AvatarUploader from "./AvatarUploader";
@@ -259,14 +259,23 @@ export default function AccountDashboard({
                       ) : null}
                     </span>
                   </Link>
-                  <button
-                    onClick={() => deleteListing(l.id)}
-                    disabled={deletingId === l.id}
-                    aria-label="حذف الإعلان"
-                    className="shrink-0 rounded-lg p-2 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-red-300"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Link
+                      href={`/listing/${l.id}/edit`}
+                      aria-label="تعديل الإعلان"
+                      className="rounded-lg p-2 text-teal hover:bg-sand transition-colors focus:outline-none focus:ring-2 focus:ring-teal/40"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </Link>
+                    <button
+                      onClick={() => deleteListing(l.id)}
+                      disabled={deletingId === l.id}
+                      aria-label="حذف الإعلان"
+                      className="rounded-lg p-2 text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-red-300"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               );
             })}

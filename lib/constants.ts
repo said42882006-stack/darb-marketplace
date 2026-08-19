@@ -12,6 +12,7 @@ export interface CategoryDef {
   unit: string;
   unitEn: string;
   isRoute: boolean; // true => uses from/to instead of a single location
+  hasWaypoint?: boolean; // adds a third "passing through" point between departure and destination
   gradient: string;
 }
 
@@ -24,8 +25,8 @@ export const CATEGORIES: CategoryDef[] = [
   { id: "cars", label: "سيارات", labelEn: "Cars", labelSingular: "سيارة", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#C98A3E,#7A4F1E)" },
   { id: "bikes", label: "دراجات", labelEn: "Bikes", labelSingular: "دراجة", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#3E8F6B,#153B2A)" },
   { id: "boats", label: "قوارب", labelEn: "Boats", labelSingular: "قارب", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#2A6E8C,#0E2C3A)" },
-  { id: "mandoob", label: "مندوب ومشاوير", labelEn: "Errand Agent", labelSingular: "مندوب", unit: "للمهمة", unitEn: "/ task", isRoute: true, gradient: "linear-gradient(135deg,#4A6E8A,#16283A)" },
-  { id: "transport", label: "نقل عام", labelEn: "General Transport", labelSingular: "خدمة نقل", unit: "للرحلة", unitEn: "/ trip", isRoute: true, gradient: "linear-gradient(135deg,#8A6A2F,#3A2C10)" },
+  { id: "mandoob", label: "مندوب ومشاوير", labelEn: "Errand Agent", labelSingular: "مندوب", unit: "للمهمة", unitEn: "/ task", isRoute: true, hasWaypoint: true, gradient: "linear-gradient(135deg,#4A6E8A,#16283A)" },
+  { id: "transport", label: "نقل عام", labelEn: "General Transport", labelSingular: "خدمة نقل", unit: "للرحلة", unitEn: "/ trip", isRoute: true, hasWaypoint: true, gradient: "linear-gradient(135deg,#8A6A2F,#3A2C10)" },
   { id: "cranes", label: "رافعات ونش سيارات", labelEn: "Tow Trucks & Car Cranes", labelSingular: "رافعة", unit: "للرحلة", unitEn: "/ trip", isRoute: true, gradient: "linear-gradient(135deg,#B5651D,#4A2A0C)" },
   { id: "heavy_equipment", label: "معدات ثقيلة", labelEn: "Heavy Equipment", labelSingular: "معدة", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#6B6B4A,#2A2A1B)" },
   { id: "caravan", label: "كرفان", labelEn: "Caravan", labelSingular: "كرفان", unit: "لليوم", unitEn: "/ day", isRoute: false, gradient: "linear-gradient(135deg,#8C6E4A,#3A2C18)" },
@@ -44,8 +45,15 @@ export function categoryUnit(c: CategoryDef, locale: "ar" | "en") {
 }
 
 export const FREE_LISTINGS_LIMIT = 3;
-export const MAX_LISTING_IMAGES = 10;
-export const LISTING_LIFETIME_DAYS = 14;
+export const MAX_LISTING_IMAGES = 100;
+export const LISTING_LIFETIME_DAYS = 14; // default lifetime for free-slot listings
+
+// "إطار" — a one-time single-listing purchase (not a subscription). Buys
+// exactly one additional listing, valid for a week from the moment it's
+// published, with none of the subscription-tier perks (no featured badge,
+// no priority placement).
+export const SINGLE_LISTING_PRICE_OMR = 1;
+export const SINGLE_LISTING_LIFETIME_DAYS = 7;
 
 export interface Plan {
   id: "basic" | "pro" | "unlimited";
@@ -53,6 +61,11 @@ export interface Plan {
   nameEn: string;
   monthlyPriceOMR: number;
   yearlyPriceOMR: number; // discounted vs. monthlyPriceOMR * 12
+  adLimit: number | null; // max new listings per subscription period — null = unlimited
+  listingLifetimeDays: number; // how long each listing published under this plan stays live
+  featured: boolean; // listings get the "مميز" badge
+  priority: boolean; // listings are boosted to the top of search/category results
+  notifyAllUsers: boolean; // every app user gets a push notification when a listing goes up
   features: string[];
   featuresEn: string[];
   popular?: boolean;
@@ -61,30 +74,75 @@ export interface Plan {
 export const PLANS: Plan[] = [
   {
     id: "basic",
-    name: "أساسية",
+    name: "الأساسية",
     nameEn: "Basic",
-    monthlyPriceOMR: 2,
-    yearlyPriceOMR: 20,
-    features: ["نشر إعلانات غير محدود طوال الاشتراك", "ظهور عادي في نتائج البحث", "دعم عبر البريد الإلكتروني"],
-    featuresEn: ["Unlimited listings while subscribed", "Standard search placement", "Email support"],
+    monthlyPriceOMR: 5,
+    yearlyPriceOMR: 50,
+    adLimit: 30,
+    listingLifetimeDays: 7,
+    featured: false,
+    priority: false,
+    notifyAllUsers: false,
+    features: [
+      "٣٠ إعلانًا خلال فترة الاشتراك",
+      "كل إعلان يبقى منشورًا أسبوعًا كاملًا من تاريخ نشره",
+      "دعم فني ذو أولوية عبر المحادثة",
+    ],
+    featuresEn: [
+      "30 listings during your subscription",
+      "Each listing stays live for a full week from publish",
+      "Priority support via chat",
+    ],
   },
   {
     id: "pro",
-    name: "مميزة",
+    name: "المميزة",
     nameEn: "Pro",
-    monthlyPriceOMR: 5,
-    yearlyPriceOMR: 50,
+    monthlyPriceOMR: 9,
+    yearlyPriceOMR: 90,
+    adLimit: 60,
+    listingLifetimeDays: 14,
+    featured: true,
+    priority: true,
+    notifyAllUsers: false,
     popular: true,
-    features: ["كل مزايا الباقة الأساسية", 'تمييز كل إعلاناتك بشارة "مميز"', "دعم مباشر عبر المحادثة"],
-    featuresEn: ["Everything in Basic", 'All listings get a "Featured" badge', "Live chat support"],
+    features: [
+      "٦٠ إعلانًا خلال فترة الاشتراك",
+      "كل إعلان يبقى منشورًا أسبوعين كاملين من تاريخ نشره",
+      'شارة "مميز" على كل إعلاناتك',
+      "أولوية ظهور في نتائج البحث وصفحات الأقسام",
+    ],
+    featuresEn: [
+      "60 listings during your subscription",
+      "Each listing stays live for a full 2 weeks from publish",
+      'A "Featured" badge on every listing',
+      "Priority placement in search and category results",
+    ],
   },
   {
     id: "unlimited",
-    name: "احترافية",
+    name: "الاحترافية",
     nameEn: "Professional",
-    monthlyPriceOMR: 10,
-    yearlyPriceOMR: 100,
-    features: ["كل مزايا الباقة المميزة", "أولوية ظهور في كل الأقسام", "مدير حساب مخصص"],
-    featuresEn: ["Everything in Pro", "Priority placement everywhere", "Dedicated account manager"],
+    monthlyPriceOMR: 15,
+    yearlyPriceOMR: 150,
+    adLimit: null,
+    listingLifetimeDays: 30,
+    featured: true,
+    priority: true,
+    notifyAllUsers: true,
+    features: [
+      "إعلانات غير محدودة خلال فترة الاشتراك",
+      "كل إعلان يبقى منشورًا شهرًا كاملًا من تاريخ نشره",
+      'شارة "مميز" على كل إعلاناتك',
+      "أولوية ظهور في نتائج البحث وصفحات الأقسام",
+      "إشعار فوري لكل مستخدمي التطبيق عند نشر إعلانك",
+    ],
+    featuresEn: [
+      "Unlimited listings during your subscription",
+      "Each listing stays live for a full month from publish",
+      'A "Featured" badge on every listing',
+      "Priority placement in search and category results",
+      "Every app user gets a push notification when you publish",
+    ],
   },
 ];

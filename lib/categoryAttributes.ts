@@ -18,6 +18,7 @@ export const CATEGORY_ATTRIBUTES: Partial<Record<CategoryId, AttributeDef>> = {
     options: [
       { value: "apartment", label: "شقة" },
       { value: "villa", label: "فيلا" },
+      { value: "house", label: "منزل" },
       { value: "office", label: "مكتب" },
       { value: "shop", label: "محل تجاري" },
     ],

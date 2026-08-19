@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_MAP } from "@/lib/constants";
-import { CATEGORY_ATTRIBUTES } from "@/lib/categoryAttributes";
+import { CATEGORY_IMAGES } from "@/lib/categoryImages";
+import { buildListingWhere } from "@/lib/listingWhere";
+import { parsePhoneNumber } from "@/lib/countries";
 import CategoryNav from "@/components/CategoryNav";
 import Filters from "@/components/Filters";
 import ListingCard from "@/components/ListingCard";
@@ -15,60 +19,60 @@ export default async function CategoryPage({
   searchParams,
 }: {
   params: { slug: string };
-  searchParams: { q?: string; min?: string; max?: string; sort?: string; [key: string]: string | undefined };
+  searchParams: { [key: string]: string | undefined };
 }) {
   const category = CATEGORY_MAP[params.slug];
   if (!category) notFound();
 
-  const { q, min, max, sort } = searchParams;
-  const attrDef = CATEGORY_ATTRIBUTES[category.id as keyof typeof CATEGORY_ATTRIBUTES];
-  const attrValue = attrDef ? searchParams[attrDef.key] : undefined;
+  const { sort } = searchParams;
 
-  const where: any = {
-    category: category.id,
-    AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }],
-  };
-  if (q) {
-    where.AND.push({
-      OR: [
-        { title: { contains: q } },
-        { description: { contains: q } },
-        { location: { contains: q } },
-        { fromPlace: { contains: q } },
-        { toPlace: { contains: q } },
-      ],
-    });
-  }
-  if (min || max) {
-    where.price = {};
-    if (min) where.price.gte = Number(min);
-    if (max) where.price.lte = Number(max);
-  }
-  if (attrDef && attrValue) {
-    where.attributes = { path: [attrDef.key], equals: attrValue };
+  // Every listing only shows to users from the same country, derived from
+  // the viewer's own registered phone number. Logged-out visitors default
+  // to Oman (the app's home market).
+  const session = await getServerSession(authOptions);
+  let viewerCountry = "OM";
+  if ((session?.user as any)?.id) {
+    const viewer = await prisma.user.findUnique({ where: { id: (session!.user as any).id }, select: { phone: true } });
+    if (viewer?.phone) viewerCountry = parsePhoneNumber(viewer.phone).country.code;
   }
 
-  const orderBy =
-    sort === "price_asc" ? { price: "asc" as const } :
-    sort === "price_desc" ? { price: "desc" as const } :
-    { createdAt: "desc" as const };
+  // buildListingWhere expects a URLSearchParams-like getter — searchParams
+  // here is a plain object, so wrap it.
+  const paramsGetter = { get: (key: string) => searchParams[key] ?? null };
+  const where = { ...buildListingWhere(category.id, paramsGetter), country: viewerCountry };
 
-  const listings = await prisma.listing.findMany({ where, orderBy });
+  const orderBy: any[] = [{ priority: "desc" as const }];
+  if (sort === "price_asc") orderBy.push({ price: "asc" as const });
+  else if (sort === "price_desc") orderBy.push({ price: "desc" as const });
+  else orderBy.push({ createdAt: "desc" as const });
+
+  const listings = await prisma.listing.findMany({ where, orderBy, take: 60 });
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-6 flex flex-col gap-5">
+    <div key={category.id} className="max-w-6xl mx-auto px-4 py-6 flex flex-col gap-5 animate-fadeIn">
       <nav className="flex items-center gap-1.5 text-xs text-muted">
         <Link href="/" className="hover:text-teal transition-colors">الرئيسية</Link>
         <ChevronLeft className="w-3.5 h-3.5" />
         <span className="text-ink">{category.label}</span>
       </nav>
 
-      <div>
-        <h1 className="text-2xl font-display font-bold text-navy mb-3">{category.label}</h1>
-        <CategoryNav active={category.id} />
+      <div className="relative overflow-hidden rounded-2xl min-h-[220px] flex flex-col">
+        {CATEGORY_IMAGES[category.id] && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={category.id}
+            src={CATEGORY_IMAGES[category.id]}
+            alt=""
+            className="absolute inset-0 w-full h-full object-cover animate-heroFadeScale"
+          />
+        )}
+        <div className={`relative flex-1 flex flex-col justify-between ${CATEGORY_IMAGES[category.id] ? "bg-gradient-to-t from-navy/55 via-navy/15 to-transparent" : ""} px-4 pt-6 pb-3`}>
+          <h1 className={`text-2xl font-display font-bold ${CATEGORY_IMAGES[category.id] ? "text-white drop-shadow" : "text-navy"}`}>{category.label}</h1>
+          <CategoryNav active={category.id} variant={CATEGORY_IMAGES[category.id] ? "overlay" : "solid"} />
+        </div>
       </div>
 
-      <Filters category={category} defaults={{ q, min, max, sort }} attrValue={attrValue} />
+      <Filters category={category} searchParams={searchParams} />
 
       <p className="text-sm text-muted">{listings.length} إعلان متاح</p>
 

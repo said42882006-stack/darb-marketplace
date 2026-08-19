@@ -3,16 +3,20 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { UserPlus, Phone, CheckCircle2 } from "lucide-react";
+import { UserPlus, CheckCircle2 } from "lucide-react";
 import PhoneOtpForm from "@/components/PhoneOtpForm";
 import AvatarUploader from "@/components/AvatarUploader";
+import PhoneInput from "@/components/PhoneInput";
+import { DEFAULT_COUNTRY, CountryCode } from "@/lib/countries";
 
 type Stage = "phone" | "otp" | "profile" | "done";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("phone");
-  const [phone, setPhone] = useState("");
+  const [localNumber, setLocalNumber] = useState("");
+  const [country, setCountry] = useState<CountryCode>(DEFAULT_COUNTRY);
+  const phone = `${country.dialCode}${localNumber.replace(/\D/g, "")}`;
   const [phoneError, setPhoneError] = useState("");
   const [sendingOtp, setSendingOtp] = useState(false);
 
@@ -30,18 +34,36 @@ export default function RegisterPage() {
 
   const sendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (phone.replace(/\D/g, "").length < 8) {
+    if (localNumber.replace(/\D/g, "").length < 6) {
       setPhoneError("رقم جوال غير صالح");
       return;
     }
     setSendingOtp(true);
     setPhoneError("");
-    await fetch("/api/auth/send-otp", {
+
+    const checkRes = await fetch("/api/auth/check-phone", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone }),
     });
+    const checkData = await checkRes.json().catch(() => null);
+    if (checkData?.exists) {
+      setPhoneError("هذا الرقم مسجّل مسبقاً — سجّل دخولك بدلاً من إنشاء حساب جديد.");
+      setSendingOtp(false);
+      return;
+    }
+
+    const otpRes = await fetch("/api/auth/send-otp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    const otpData = await otpRes.json().catch(() => null);
     setSendingOtp(false);
+    if (!otpRes.ok) {
+      setPhoneError(otpData?.message ?? "تعذّر إرسال الرمز");
+      return;
+    }
     setStage("otp");
   };
 
@@ -173,21 +195,21 @@ export default function RegisterPage() {
         <UserPlus className="w-6 h-6 text-teal" />
         إنشاء حساب
       </h1>
-      <p className="text-sm text-muted mb-6">نبدأ برقم جوالك — رح نرسل رمز تأكيد عبر واتساب.</p>
+      <p className="text-sm text-muted mb-6">نبدأ برقم جوالك — رح نرسل رمز تأكيد عبر رسالة نصية (SMS).</p>
 
       <form onSubmit={sendOtp} className="flex flex-col gap-3">
-        {phoneError && <p className="text-sm text-red-600">{phoneError}</p>}
+        {phoneError && (
+          <div className="text-sm text-red-600">
+            <p>{phoneError}</p>
+            {phoneError.includes("مسجّل مسبقاً") && (
+              <Link href="/login" className="text-teal font-bold underline">تسجيل الدخول الآن</Link>
+            )}
+          </div>
+        )}
         <label className="text-sm font-medium text-ink">
-          رقم الجوال (واتساب)
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-line px-3 py-2 focus-within:ring-2 focus-within:ring-teal">
-            <Phone className="w-4 h-4 text-muted shrink-0" />
-            <input
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="9xxxxxxx"
-              className="flex-1 min-w-0 text-sm focus:outline-none"
-            />
+          رقم الجوال
+          <div className="mt-1">
+            <PhoneInput localNumber={localNumber} onChangeLocalNumber={setLocalNumber} country={country} onChangeCountry={setCountry} />
           </div>
         </label>
         <button

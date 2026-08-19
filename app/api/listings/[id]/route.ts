@@ -30,7 +30,11 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     return NextResponse.json({ success: false, message: "لا تملك صلاحية تعديل هذا الإعلان" }, { status: 403 });
   }
 
-  const { title, description, price, images, ownerPhone } = await req.json();
+  const {
+    title, description, price, images, ownerPhone,
+    location, lat, lng, fromPlace, toPlace, fromLat, fromLng, toLat, toLng,
+    attributes,
+  } = await req.json();
   if (!title || !description || !price) {
     return NextResponse.json({ success: false, message: "الحقول المطلوبة غير مكتملة" }, { status: 400 });
   }
@@ -43,6 +47,16 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       price: Number(price),
       images: images ? JSON.stringify(images) : listing.images,
       ownerPhone: ownerPhone || listing.ownerPhone,
+      location: location !== undefined ? (location || null) : listing.location,
+      lat: typeof lat === "number" ? lat : listing.lat,
+      lng: typeof lng === "number" ? lng : listing.lng,
+      fromPlace: fromPlace !== undefined ? (fromPlace || null) : listing.fromPlace,
+      toPlace: toPlace !== undefined ? (toPlace || null) : listing.toPlace,
+      fromLat: typeof fromLat === "number" ? fromLat : listing.fromLat,
+      fromLng: typeof fromLng === "number" ? fromLng : listing.fromLng,
+      toLat: typeof toLat === "number" ? toLat : listing.toLat,
+      toLng: typeof toLng === "number" ? toLng : listing.toLng,
+      attributes: attributes !== undefined ? attributes : listing.attributes,
     },
   });
 

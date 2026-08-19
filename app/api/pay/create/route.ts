@@ -1,30 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasLiveThawaniKey, createCheckoutSession, omrToBaisa } from "@/lib/thawani";
-import { PLANS } from "@/lib/constants";
+import { PLANS, SINGLE_LISTING_PRICE_OMR } from "@/lib/constants";
 import { resolveUserId } from "@/lib/mobileAuth";
+import { parsePhoneNumber } from "@/lib/countries";
+import { getLocalPrice } from "@/lib/countryPricing";
 
-// Subscriptions are the only paid product on the platform — no per-booking or
-// per-listing-credit payments. This resolver stays kind-based in case a second
-// paid product is added later, but "subscription" is the only kind today.
-function resolvePurchase(kind: string, body: any, userId?: string) {
-  if (kind !== "subscription") return null;
-
-  const plan = PLANS.find((p) => p.id === body.planId);
-  if (!plan) return null;
-  const interval = body.interval === "yearly" ? "yearly" : "monthly";
-  const amountOMR = interval === "yearly" ? plan.yearlyPriceOMR : plan.monthlyPriceOMR;
-  return {
-    name: `اشتراك ${plan.name} - ${interval === "yearly" ? "سنوي" : "شهري"}`,
-    amountOMR,
-    payload: { userId, planId: plan.id, interval },
-  };
+// Two paid products: a recurring subscription, or a one-time single-listing
+// "إطار" credit. The buyer's own country (derived from their registered
+// phone) determines the real OMR amount charged — full price for GCC
+// neighbors, a fair discount for weaker economies. Thawani only ever
+// charges in OMR; countryCode is just used to compute the right amount and
+// show the buyer their local-currency equivalent for clarity.
+function resolvePurchase(kind: string, body: any, userId: string | undefined, countryCode: string) {
+  if (kind === "subscription") {
+    const plan = PLANS.find((p) => p.id === body.planId);
+    if (!plan) return null;
+    const interval = body.interval === "yearly" ? "yearly" : "monthly";
+    const basePriceOMR = interval === "yearly" ? plan.yearlyPriceOMR : plan.monthlyPriceOMR;
+    const local = getLocalPrice(basePriceOMR, countryCode);
+    return {
+      name: `اشتراك ${plan.name} - ${interval === "yearly" ? "سنوي" : "شهري"} (${local.displayAmount} ${local.currency})`,
+      amountOMR: local.omrCharged,
+      localPrice: local,
+      payload: { userId, planId: plan.id, interval },
+    };
+  }
+  if (kind === "single_listing") {
+    const local = getLocalPrice(SINGLE_LISTING_PRICE_OMR, countryCode);
+    return {
+      name: `إطار — إعلان فردي (أسبوع) (${local.displayAmount} ${local.currency})`,
+      amountOMR: local.omrCharged,
+      localPrice: local,
+      payload: { userId },
+    };
+  }
+  return null;
 }
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
   const { kind } = body;
-  if (kind !== "subscription") {
+  if (kind !== "subscription" && kind !== "single_listing") {
     return NextResponse.json({ success: false, message: "نوع عملية غير معروف" }, { status: 400 });
   }
 
@@ -33,7 +50,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: "يجب تسجيل الدخول" }, { status: 401 });
   }
 
-  const purchase = resolvePurchase(kind, body, userId);
+  const buyer = await prisma.user.findUnique({ where: { id: userId }, select: { phone: true } });
+  const countryCode = buyer?.phone ? parsePhoneNumber(buyer.phone).country.code : "OM";
+
+  const purchase = resolvePurchase(kind, body, userId, countryCode);
   if (!purchase) {
     return NextResponse.json({ success: false, message: "طلب غير صالح" }, { status: 400 });
   }
@@ -44,7 +64,10 @@ export async function POST(req: NextRequest) {
 
   if (!hasLiveThawaniKey()) {
     // Mock mode — client will show the card-form simulation and call /api/pay/mock-confirm.
-    return NextResponse.json({ success: true, live: false, pendingId: pending.id, amountOMR: purchase.amountOMR, name: purchase.name });
+    return NextResponse.json({
+      success: true, live: false, pendingId: pending.id, amountOMR: purchase.amountOMR, name: purchase.name,
+      localPrice: purchase.localPrice,
+    });
   }
 
   const base = process.env.NEXT_PUBLIC_BASE_URL;

@@ -4,11 +4,15 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { LogIn, Phone } from "lucide-react";
+import { LogIn } from "lucide-react";
+import PhoneInput from "@/components/PhoneInput";
+import { DEFAULT_COUNTRY, CountryCode } from "@/lib/countries";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [form, setForm] = useState({ phone: "", password: "" });
+  const [localNumber, setLocalNumber] = useState("");
+  const [country, setCountry] = useState<CountryCode>(DEFAULT_COUNTRY);
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -17,8 +21,8 @@ export default function LoginPage() {
     setLoading(true);
     setError("");
     const res = await signIn("credentials", {
-      phone: form.phone,
-      password: form.password,
+      phone: `${country.dialCode}${localNumber.replace(/\D/g, "")}`,
+      password,
       redirect: false,
     });
     setLoading(false);
@@ -41,15 +45,8 @@ export default function LoginPage() {
 
         <label className="text-sm font-medium text-ink">
           رقم الجوال
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-line px-3 py-2 focus-within:ring-2 focus-within:ring-teal">
-            <Phone className="w-4 h-4 text-muted shrink-0" />
-            <input
-              required
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              placeholder="9xxxxxxx"
-              className="flex-1 min-w-0 text-sm focus:outline-none"
-            />
+          <div className="mt-1">
+            <PhoneInput localNumber={localNumber} onChangeLocalNumber={setLocalNumber} country={country} onChangeCountry={setCountry} />
           </div>
         </label>
         <label className="text-sm font-medium text-ink">
@@ -57,8 +54,8 @@ export default function LoginPage() {
           <input
             required
             type="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal"
           />
         </label>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/mobileAuth";
 import { sendExpoPush } from "@/lib/expoPush";
+import { broadcastChatEvent } from "@/lib/supabaseAdmin";
 
 async function getAuthorizedConversation(conversationId: string, userId: string) {
   const conversation = await prisma.conversation.findUnique({
@@ -29,13 +30,16 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
 
   // Mark incoming messages as read now that the recipient is viewing them.
-  await prisma.message.updateMany({
+  const { count: markedReadCount } = await prisma.message.updateMany({
     where: { conversationId: params.id, senderId: { not: userId }, read: false },
     data: { read: true },
   });
+  if (markedReadCount > 0) {
+    broadcastChatEvent(params.id, "read", { readBy: userId });
+  }
 
   const messages = await prisma.message.findMany({
-    where: { conversationId: params.id },
+    where: { conversationId: params.id, NOT: { hiddenForUserIds: { has: userId } } },
     orderBy: { createdAt: "asc" },
     take: 200,
   });
@@ -44,6 +48,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const isBuyer = conversation.buyerId === userId;
   const iBlockedThem = isBuyer ? conversation.blockedByBuyer : conversation.blockedBySeller;
   const theyBlockedMe = isBuyer ? conversation.blockedBySeller : conversation.blockedByBuyer;
+  const isMuted = isBuyer ? conversation.mutedByBuyer : conversation.mutedBySeller;
 
   return NextResponse.json({
     success: true,
@@ -53,13 +58,17 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     listingId: conversation.listingId,
     iBlockedThem,
     theyBlockedMe,
+    isMuted,
     messages: messages.map((m) => ({
       id: m.id,
-      body: m.body,
+      body: m.deletedAt ? "" : m.body,
       type: m.type,
-      attachmentUrl: m.attachmentUrl,
+      attachmentUrl: m.deletedAt ? null : m.attachmentUrl,
       senderId: m.senderId,
       mine: m.senderId === userId,
+      read: m.read,
+      deleted: !!m.deletedAt,
+      edited: !!m.editedAt,
       createdAt: m.createdAt,
     })),
   });
@@ -111,10 +120,29 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   // Notify the other participant — best-effort, never blocks the response.
   const recipient = conversation.buyerId === userId ? conversation.seller : conversation.buyer;
-  prisma.user.findUnique({ where: { id: recipient.id }, select: { pushToken: true } }).then((r) => {
-    if (!r?.pushToken) return;
-    const preview = messageType === "image" ? "📷 صورة" : messageType === "audio" ? "🎤 رسالة صوتية" : message.body;
-    sendExpoPush(r.pushToken, sender?.name ?? "رسالة جديدة", preview, { conversationId: params.id });
+  const recipientMuted = conversation.buyerId === userId ? conversation.mutedBySeller : conversation.mutedByBuyer;
+  if (!recipientMuted) {
+    prisma.user.findUnique({ where: { id: recipient.id }, select: { pushToken: true } }).then((r) => {
+      if (!r?.pushToken) return;
+      const preview = messageType === "image" ? "📷 صورة" : messageType === "audio" ? "🎤 رسالة صوتية" : message.body;
+      sendExpoPush(r.pushToken, sender?.name ?? "رسالة جديدة", preview, { conversationId: params.id });
+    });
+  }
+
+  // Push the new message live to anyone currently subscribed to this
+  // conversation — this is what makes delivery instant instead of waiting
+  // for the next poll. senderId is included so each client can compute its
+  // own "mine" flag; conversationId lets a subscriber ignore stray events.
+  broadcastChatEvent(params.id, "new-message", {
+    id: message.id,
+    body: message.body,
+    type: message.type,
+    attachmentUrl: message.attachmentUrl,
+    senderId: message.senderId,
+    read: false,
+    deleted: false,
+    edited: false,
+    createdAt: message.createdAt,
   });
 
   return NextResponse.json({

@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { Plus, Search, MapPin } from "lucide-react";
 import AuthStatus from "./AuthStatus";
 import LanguageToggle from "./LanguageToggle";
 import { useLanguage } from "./LanguageProvider";
+import { NEIGHBOR_COUNTRIES, DEFAULT_COUNTRY, parsePhoneNumber } from "@/lib/countries";
 
 export default function Header() {
   const { t } = useLanguage();
   const pathname = usePathname();
+  const { data: session } = useSession();
+  const viewerPhone = (session?.user as any)?.phone as string | undefined;
+  const viewerCountry = viewerPhone ? parsePhoneNumber(viewerPhone).country : DEFAULT_COUNTRY;
   if (pathname?.startsWith("/chat/")) return null;
 
   return (
@@ -19,7 +24,7 @@ export default function Header() {
         <div className="max-w-6xl mx-auto px-4 py-1.5 flex items-center justify-between text-xs text-sand/80">
           <span className="flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5" />
-            عُمان - كل المدن
+            {viewerCountry.flag} {viewerCountry.name} - كل المدن
           </span>
           <div className="flex items-center gap-3">
             <LanguageToggle />

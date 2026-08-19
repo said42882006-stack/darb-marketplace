@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     success: true,
     user: {
+      id: user.id,
       name: user.name,
       email: user.email,
       phone: user.phone,

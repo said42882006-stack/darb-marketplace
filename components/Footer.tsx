@@ -14,9 +14,9 @@ export default function Footer() {
     <footer className="border-t border-line mt-10 bg-white">
       {/* Welcome blurb */}
       <div className="max-w-6xl mx-auto px-4 py-8 border-b border-line">
-        <h2 className="font-display font-bold text-lg text-navy mb-2">مرحباً بكم في شامل — سوق عُمان للإيجارات والنقل</h2>
+        <h2 className="font-display font-bold text-lg text-navy mb-2">مرحباً بكم في شامل — سوق عُمان للإيجار والبيع والنقل</h2>
         <p className="text-sm text-muted leading-relaxed max-w-3xl">
-          شامل منصة إعلانات مبوّبة تجمع كل ما يُؤجَّر أو يُنقَل في عُمان بمكان واحد: عقارات، أراضٍ، شاليهات، منتجعات، فنادق،
+          شامل منصة إعلانات مبوّبة تجمع كل ما يُؤجَّر أو يُباع أو يُنقَل في عُمان بمكان واحد: عقارات، أراضٍ، شاليهات، منتجعات، فنادق،
           سيارات، دراجات، قوارب، وخدمات النقل العام والمندوب والرافعات والمعدات الثقيلة والكرفان. تصفّح الإعلانات، وتواصل مع المعلن مباشرة عبر
           الاتصال أو واتساب دون وسيط.
         </p>

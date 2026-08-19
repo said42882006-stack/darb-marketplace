@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { CreditCard, X, ShieldCheck, Loader2, Check, ExternalLink } from "lucide-react";
 
-type Kind = "subscription";
+type Kind = "subscription" | "single_listing";
 
 export default function PaymentModal({
   title,

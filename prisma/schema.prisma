@@ -29,6 +29,7 @@ model User {
 
   listings    Listing[]
   subscribers Subscriber[]
+  listingCredits ListingCredit[]
   buyerConversations  Conversation[] @relation("BuyerConversations")
   sellerConversations Conversation[] @relation("SellerConversations")
   messages            Message[]
@@ -51,6 +52,7 @@ model PhoneVerification {
 model Listing {
   id          String   @id @default(cuid())
   category    String // homes | cars | chalets | resorts | trucks | oil_transport | delivery | mandoob | taxi | bikes | boats | other
+  country     String   @default("OM") // ISO code derived from the poster's registered phone number — listings only show to users from the same country
   title       String
   description String
   price       Float
@@ -69,6 +71,7 @@ model Listing {
   images      String   @default("[]") // JSON-stringified array of image URLs
   attributes  Json     @default("{}") // category-specific spec, e.g. {"transmission":"automatic"}
   featured    Boolean  @default(false)
+  priority    Boolean  @default(false) // boosted to the top of search/category results (Pro & Professional plans)
   views       Int      @default(0)
   ownerName   String?
   ownerPhone  String?
@@ -105,9 +108,23 @@ model Subscriber {
   interval  String   @default("monthly") // monthly | yearly
   active    Boolean  @default(true)
   expiresAt DateTime?
+  listingsUsed Int   @default(0) // listings published under this subscription so far, checked against the plan's adLimit
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
+}
+
+// A single purchased "إطار" (frame) — one extra listing credit outside any
+// subscription, good for one listing that stays live for a week once used.
+model ListingCredit {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  used      Boolean  @default(false)
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }
 
 // In-app chat between a buyer/renter and the listing's owner. Polling-based
@@ -126,6 +143,8 @@ model Conversation {
   messages  Message[]
   blockedByBuyer  Boolean @default(false) // buyer blocked the seller in this conversation
   blockedBySeller Boolean @default(false) // seller blocked the buyer in this conversation
+  mutedByBuyer    Boolean @default(false) // buyer muted push notifications for this conversation
+  mutedBySeller   Boolean @default(false) // seller muted push notifications for this conversation
 
   @@unique([listingId, buyerId, sellerId])
   @@index([buyerId])
@@ -142,6 +161,9 @@ model Message {
   type           String       @default("text") // text | image | audio
   attachmentUrl  String? // Vercel Blob URL for image/audio messages
   read           Boolean      @default(false)
+  deletedAt      DateTime? // "delete for everyone" — sender removed it; content is blanked for both sides
+  hiddenForUserIds String[]   @default([]) // "delete for me" — hidden from these users' own view only
+  editedAt       DateTime? // set when the sender edits a text message after sending
   createdAt      DateTime     @default(now())
 
   @@index([conversationId])

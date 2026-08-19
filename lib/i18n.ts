@@ -2,14 +2,14 @@ export type Locale = "ar" | "en";
 
 export const dict = {
   ar: {
-    tagline: "إيجارات ونقل بثقة",
+    tagline: "إيجار وبيع ونقل بثقة",
     postAd: "نشر إعلان",
     login: "تسجيل الدخول",
     register: "إنشاء حساب",
     logout: "خروج",
     pricing: "باقات النشر",
     all: "الكل",
-    heroTitle: "كل ما يُؤجَّر أو يُنقَل، في مكان واحد",
+    heroTitle: "كل ما يُؤجَّر أو يُباع أو يُنقَل، في مكان واحد",
     heroSubtitle: "عقارات، أراضٍ، شاليهات، منتجعات، فنادق، سيارات، دراجات، قوارب، نقل عام، مندوب، رافعات، معدات ثقيلة، وكرفان — تصفح وتواصل مباشرة مع المعلن.",
     searchPlaceholder: "ابحث بالاسم أو الموقع...",
     search: "بحث",
@@ -33,14 +33,14 @@ export const dict = {
     mostPopular: "الأكثر طلباً",
   },
   en: {
-    tagline: "Rentals & delivery you can trust",
+    tagline: "Rentals, sales & delivery you can trust",
     postAd: "Post an Ad",
     login: "Log In",
     register: "Sign Up",
     logout: "Log out",
     pricing: "Pricing",
     all: "All",
-    heroTitle: "Everything you can rent or move, in one place",
+    heroTitle: "Everything you can rent, sell, or move, in one place",
     heroSubtitle: "Real estate, land, chalets, resorts, hotels, cars, bikes, boats, general transport, errand agents, cranes, heavy equipment, and caravans — browse and contact the advertiser directly.",
     searchPlaceholder: "Search by name or location...",
     search: "Search",

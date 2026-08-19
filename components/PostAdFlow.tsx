@@ -4,11 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Gift, CheckCircle2 } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants";
-import { CATEGORY_ATTRIBUTES } from "@/lib/categoryAttributes";
+import { CATEGORY_FIELDS } from "@/lib/categoryFields";
 import ImageUploader from "./ImageUploader";
 import LocationPicker, { LocationValue } from "./LocationPicker";
+import CarAttributeFields, { CarAttributeValues } from "./CarAttributeFields";
+import CategoryFieldsForm, { FieldValues } from "./CategoryFieldsForm";
+import RegionCityField, { RegionCityValue } from "./RegionCityField";
+import TagListField from "./TagListField";
 
 type Step = "details" | "publishing";
+const EMPTY_LOCATION: LocationValue = { address: "", lat: null, lng: null };
 
 export default function PostAdFlow({
   ownerPhone,
@@ -28,9 +33,17 @@ export default function PostAdFlow({
   const [error, setError] = useState("");
 
   const [images, setImages] = useState<string[]>([]);
-  const [location, setLocation] = useState<LocationValue>({ address: "", lat: null, lng: null });
-  const [fromLocation, setFromLocation] = useState<LocationValue>({ address: "", lat: null, lng: null });
-  const [toLocation, setToLocation] = useState<LocationValue>({ address: "", lat: null, lng: null });
+  const [location, setLocation] = useState<LocationValue>(EMPTY_LOCATION);
+  const [fromLocation, setFromLocation] = useState<LocationValue>(EMPTY_LOCATION);
+  const [viaLocation, setViaLocation] = useState<LocationValue>(EMPTY_LOCATION);
+  const [toLocation, setToLocation] = useState<LocationValue>(EMPTY_LOCATION);
+  const [fieldValues, setFieldValues] = useState<FieldValues>({});
+  const [carAttrs, setCarAttrs] = useState<CarAttributeValues>({});
+  const [regionCity, setRegionCity] = useState<RegionCityValue>({});
+  const [fromRegionCity, setFromRegionCity] = useState<RegionCityValue>({});
+  const [toRegionCity, setToRegionCity] = useState<RegionCityValue>({});
+  const [additionalCities, setAdditionalCities] = useState<string[]>([]);
+  const [mileage, setMileage] = useState("");
 
   const [form, setForm] = useState({
     category: "real_estate",
@@ -39,22 +52,63 @@ export default function PostAdFlow({
     price: "",
     ownerName: "",
   });
-  const [attrValue, setAttrValue] = useState("");
 
   const catDef = CATEGORIES.find((c) => c.id === form.category)!;
-  const attrDef = CATEGORY_ATTRIBUTES[form.category as keyof typeof CATEGORY_ATTRIBUTES];
+  const fields = CATEGORY_FIELDS[form.category as keyof typeof CATEGORY_FIELDS];
+  const isCars = form.category === "cars";
+  const isMandoob = form.category === "mandoob";
+  const mandoobInCity = isMandoob && fieldValues.service_scope === "in_city";
+  const titleLabel =
+    form.category === "hotels" ? "اسم الفندق" :
+    form.category === "chalets" ? "اسم الشاليه" :
+    form.category === "resorts" ? "اسم المنتجع" :
+    "عنوان الإعلان";
+
   const canPublish =
     form.title &&
     form.description &&
     form.price &&
-    (catDef.isRoute ? fromLocation.address && toLocation.address : location.address);
+    (catDef.isRoute && !mandoobInCity ? fromLocation.address && toLocation.address : true);
 
   const hasActiveSubscription = !!subscriptionPlanName;
   const hasQuota = hasActiveSubscription || remainingFree > 0;
 
+  const resetCategoryState = (nextCategory: string) => {
+    setForm({ ...form, category: nextCategory });
+    setFieldValues({});
+    setCarAttrs({});
+    setRegionCity({});
+    setFromRegionCity({});
+    setToRegionCity({});
+    setAdditionalCities([]);
+    setMileage("");
+    setLocation(EMPTY_LOCATION);
+    setFromLocation(EMPTY_LOCATION);
+    setViaLocation(EMPTY_LOCATION);
+    setToLocation(EMPTY_LOCATION);
+  };
+
   const publish = async () => {
     setStep("publishing");
     setError("");
+
+    const attributes = isCars
+      ? { ...carAttrs, ...(mileage ? { mileage: Number(mileage) } : {}) }
+      : (fields ?? []).reduce((acc: Record<string, string | number | string[]>, f) => {
+          const v = fieldValues[f.key];
+          if (!v) return acc;
+          if (f.showIf && fieldValues[f.showIf.key] !== f.showIf.value) return acc;
+          if (f.type === "number_range") acc[f.key] = Number(v);
+          else if (f.type === "multi_select") acc[f.key] = v.split(",");
+          else acc[f.key] = v;
+          return acc;
+        }, {
+          ...(!catDef.isRoute && regionCity.region ? { region: regionCity.region, ...(regionCity.city ? { city: regionCity.city } : {}) } : {}),
+          ...(isMandoob && fieldValues.service_scope === "intercity" && fromRegionCity.region ? { from_region: fromRegionCity.region, ...(fromRegionCity.city ? { from_city: fromRegionCity.city } : {}) } : {}),
+          ...(isMandoob && fieldValues.service_scope === "intercity" && toRegionCity.region ? { to_region: toRegionCity.region, ...(toRegionCity.city ? { to_city: toRegionCity.city } : {}) } : {}),
+          ...(isMandoob && fieldValues.service_scope === "intercity" && additionalCities.length > 0 ? { additional_cities: additionalCities } : {}),
+        });
+
     const res = await fetch("/api/listings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -62,12 +116,19 @@ export default function PostAdFlow({
         ...form,
         ownerPhone,
         images,
-        location: location.address,
-        lat: location.lat,
-        lng: location.lng,
-        fromPlace: fromLocation.address,
-        toPlace: toLocation.address,
-        attributes: attrDef && attrValue ? { [attrDef.key]: attrValue } : {},
+        location: (!catDef.isRoute || mandoobInCity) ? (location.address || undefined) : undefined,
+        lat: (!catDef.isRoute || mandoobInCity) ? location.lat : undefined,
+        lng: (!catDef.isRoute || mandoobInCity) ? location.lng : undefined,
+        fromPlace: (catDef.isRoute && !mandoobInCity) ? fromLocation.address : undefined,
+        toPlace: (catDef.isRoute && !mandoobInCity) ? toLocation.address : undefined,
+        fromLat: (catDef.isRoute && !mandoobInCity) ? fromLocation.lat : undefined,
+        fromLng: (catDef.isRoute && !mandoobInCity) ? fromLocation.lng : undefined,
+        toLat: (catDef.isRoute && !mandoobInCity) ? toLocation.lat : undefined,
+        toLng: (catDef.isRoute && !mandoobInCity) ? toLocation.lng : undefined,
+        viaPlace: catDef.hasWaypoint ? (viaLocation.address || undefined) : undefined,
+        viaLat: catDef.hasWaypoint ? viaLocation.lat : undefined,
+        viaLng: catDef.hasWaypoint ? viaLocation.lng : undefined,
+        attributes,
       }),
     });
     const data = await res.json();
@@ -84,7 +145,6 @@ export default function PostAdFlow({
     <div className="max-w-2xl mx-auto px-4 py-10">
       <h1 className="text-2xl font-display font-bold text-navy mb-1">نشر إعلان جديد</h1>
 
-      {/* Quota banner */}
       {hasActiveSubscription ? (
         <div className="mb-6 rounded-xl border border-teal/30 bg-sand p-3 flex items-center gap-2 text-sm text-ink">
           <CheckCircle2 className="w-4 h-4 text-teal shrink-0" />
@@ -102,7 +162,7 @@ export default function PostAdFlow({
       ) : (
         <div className="mb-6 rounded-xl border border-amber/40 bg-sand p-4 flex flex-col gap-3">
           <p className="text-sm text-ink">
-            استخدمت إعلاناتك المجانية الثلاثة. اشترك بباقة لتنشر بلا حدود.
+            استخدمت إعلاناتك المجانية الثلاثة. اشترِ إطارًا لإعلان واحد أو اشترك بباقة لتنشر بلا حدود.
           </p>
           <a
             href="/pricing"
@@ -120,7 +180,7 @@ export default function PostAdFlow({
             القسم
             <select
               value={form.category}
-              onChange={(e) => { setForm({ ...form, category: e.target.value }); setAttrValue(""); }}
+              onChange={(e) => resetCategoryState(e.target.value)}
               className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal bg-white"
             >
               {CATEGORIES.map((c) => (
@@ -129,7 +189,7 @@ export default function PostAdFlow({
             </select>
           </label>
           <label className="text-sm font-medium text-ink">
-            عنوان الإعلان
+            {titleLabel}
             <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}
               className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal"
               placeholder="مثال: شقة مفروشة قريبة من الحرم" />
@@ -147,33 +207,49 @@ export default function PostAdFlow({
               placeholder="0" />
           </label>
 
-          {attrDef && (
-            <label className="text-sm font-medium text-ink">
-              {attrDef.label}
-              <select
-                value={attrValue}
-                onChange={(e) => setAttrValue(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal bg-white"
-              >
-                <option value="">— اختر —</option>
-                {attrDef.options.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-            </label>
+          {isCars ? (
+            <>
+              <CarAttributeFields values={carAttrs} onChange={setCarAttrs} />
+              <label className="text-sm font-medium text-ink">
+                الممشى (كم)
+                <input type="number" value={mileage} onChange={(e) => setMileage(e.target.value)}
+                  placeholder="مثال: 45000"
+                  className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal" />
+              </label>
+            </>
+          ) : (
+            fields && <CategoryFieldsForm fields={fields} values={fieldValues} onChange={setFieldValues} mode="post" />
           )}
 
-          {catDef.isRoute ? (
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <LocationPicker label="مكان الاستلام" value={fromLocation} onChange={setFromLocation} />
-              </div>
-              <div className="flex-1">
-                <LocationPicker label="مكان التوصيل" value={toLocation} onChange={setToLocation} />
-              </div>
-            </div>
+          {catDef.isRoute && !mandoobInCity ? (
+            <>
+              <LocationPicker label="مكان الانطلاق" value={fromLocation} onChange={setFromLocation} />
+              {isMandoob && fieldValues.service_scope === "intercity" && (
+                <RegionCityField value={fromRegionCity} onChange={setFromRegionCity} regionLabel="منطقة الانطلاق" cityLabel="مدينة الانطلاق" />
+              )}
+              {catDef.hasWaypoint && (!isMandoob || fieldValues.service_scope === "intercity") && (
+                <LocationPicker label="مروراً بـ (اختياري)" value={viaLocation} onChange={setViaLocation} />
+              )}
+              <LocationPicker label="الوجهة النهائية" value={toLocation} onChange={setToLocation} />
+              {isMandoob && fieldValues.service_scope === "intercity" && (
+                <>
+                  <RegionCityField value={toRegionCity} onChange={setToRegionCity} regionLabel="منطقة الوصول" cityLabel="مدينة الوصول" />
+                  <TagListField
+                    label="مدن إضافية يخدمها (غير محدود)"
+                    placeholder="اكتب اسم مدينة واضغط إضافة"
+                    values={additionalCities}
+                    onChange={setAdditionalCities}
+                  />
+                </>
+              )}
+            </>
+          ) : mandoobInCity ? (
+            <LocationPicker label="مكان التواجد (اختياري)" value={location} onChange={setLocation} />
           ) : (
-            <LocationPicker label="الموقع" value={location} onChange={setLocation} />
+            <>
+              <LocationPicker label="الموقع" value={location} onChange={setLocation} />
+              {!isCars && <RegionCityField value={regionCity} onChange={setRegionCity} />}
+            </>
           )}
 
           <ImageUploader images={images} onChange={setImages} />

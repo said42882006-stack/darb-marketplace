@@ -35,11 +35,18 @@ export default function PhoneOtpForm({
 
   const resend = async () => {
     setResendState("sending");
-    await fetch("/api/auth/send-otp", {
+    const res = await fetch("/api/auth/send-otp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ phone }),
     });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      setError(data?.message ?? "تعذّر إعادة الإرسال");
+      setResendState("idle");
+      return;
+    }
+    setError("");
     setResendState("sent");
     setTimeout(() => setResendState("idle"), 15000);
   };
@@ -49,7 +56,7 @@ export default function PhoneOtpForm({
       <MessageCircle className="w-12 h-12 text-teal" />
       <div>
         <h2 className="text-lg font-bold text-navy">تأكيد رقم الجوال</h2>
-        <p className="text-sm text-muted mt-1">أرسلنا رمزاً مكوّناً من 6 أرقام عبر واتساب إلى {phone}.</p>
+        <p className="text-sm text-muted mt-1">أرسلنا رمزاً مكوّناً من 6 أرقام برسالة نصية إلى {phone}.</p>
       </div>
 
       <form onSubmit={submit} className="w-full flex flex-col gap-3">
@@ -80,7 +87,7 @@ export default function PhoneOtpForm({
       >
         {resendState === "idle" && "لم يصلك الرمز؟ أعد الإرسال"}
         {resendState === "sending" && "جارٍ الإرسال..."}
-        {resendState === "sent" && "تم الإرسال ✅ (تحقق من واتساب)"}
+        {resendState === "sent" && "تم الإرسال ✅ (تحقق من رسائلك النصية)"}
       </button>
     </div>
   );

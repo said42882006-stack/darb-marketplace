@@ -3,15 +3,19 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { KeyRound, Phone, CheckCircle2 } from "lucide-react";
+import { KeyRound, CheckCircle2 } from "lucide-react";
 import PhoneOtpForm from "@/components/PhoneOtpForm";
+import PhoneInput from "@/components/PhoneInput";
+import { DEFAULT_COUNTRY, CountryCode } from "@/lib/countries";
 
 type Stage = "phone" | "otp" | "newPassword" | "done";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const [stage, setStage] = useState<Stage>("phone");
-  const [phone, setPhone] = useState("");
+  const [localNumber, setLocalNumber] = useState("");
+  const [country, setCountry] = useState<CountryCode>(DEFAULT_COUNTRY);
+  const phone = `${country.dialCode}${localNumber.replace(/\D/g, "")}`;
   const [phoneError, setPhoneError] = useState("");
   const [sendingOtp, setSendingOtp] = useState(false);
 
@@ -22,7 +26,7 @@ export default function ForgotPasswordPage() {
 
   const sendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (phone.replace(/\D/g, "").length < 8) {
+    if (localNumber.replace(/\D/g, "").length < 6) {
       setPhoneError("رقم جوال غير صالح");
       return;
     }
@@ -127,15 +131,8 @@ export default function ForgotPasswordPage() {
         {phoneError && <p className="text-sm text-red-600">{phoneError}</p>}
         <label className="text-sm font-medium text-ink">
           رقم الجوال
-          <div className="mt-1 flex items-center gap-2 rounded-lg border border-line px-3 py-2 focus-within:ring-2 focus-within:ring-teal">
-            <Phone className="w-4 h-4 text-muted shrink-0" />
-            <input
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="9xxxxxxx"
-              className="flex-1 min-w-0 text-sm focus:outline-none"
-            />
+          <div className="mt-1">
+            <PhoneInput localNumber={localNumber} onChangeLocalNumber={setLocalNumber} country={country} onChangeCountry={setCountry} />
           </div>
         </label>
         <button

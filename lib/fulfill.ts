@@ -1,16 +1,22 @@
 import { prisma } from "@/lib/prisma";
 import { sendMail } from "@/lib/mailer";
-import { PLANS } from "@/lib/constants";
+import { PLANS, SINGLE_LISTING_PRICE_OMR } from "@/lib/constants";
 
-// Subscriptions are the only paid product on the platform (no per-booking or
-// per-listing-credit payments), so this only ever fulfills a subscription purchase.
 export async function fulfillPendingPayment(pendingId: string) {
   const pending = await prisma.pendingPayment.findUnique({ where: { id: pendingId } });
   if (!pending) return { success: false, message: "العملية غير موجودة" };
   if (pending.status === "fulfilled") return { success: true, alreadyFulfilled: true };
-  if (pending.kind !== "subscription") return { success: false, message: "نوع عملية غير مدعوم" };
 
   const payload = JSON.parse(pending.payload);
+
+  if (pending.kind === "single_listing") {
+    const credit = await prisma.listingCredit.create({ data: { userId: payload.userId } });
+    await prisma.pendingPayment.update({ where: { id: pendingId }, data: { status: "fulfilled" } });
+    return { success: true, kind: "single_listing", creditId: credit.id, redirect: "/post" };
+  }
+
+  if (pending.kind !== "subscription") return { success: false, message: "نوع عملية غير مدعوم" };
+
   const plan = PLANS.find((p) => p.id === payload.planId);
   const interval: "monthly" | "yearly" = payload.interval === "yearly" ? "yearly" : "monthly";
   const days = interval === "yearly" ? 365 : 30;
@@ -31,10 +37,11 @@ export async function fulfillPendingPayment(pendingId: string) {
   await prisma.pendingPayment.update({ where: { id: pendingId }, data: { status: "fulfilled" } });
 
   if (user?.email && plan) {
+    const quotaLine = plan.adLimit === null ? "إعلانات غير محدودة" : `${plan.adLimit} إعلانًا`;
     sendMail({
       to: user.email,
       subject: `تفعيل اشتراك ${plan.name} - شامل`,
-      html: `<div dir="rtl" style="font-family:sans-serif"><h2>تم تفعيل اشتراكك ✅</h2><p>الباقة: ${plan.name} (${interval === "yearly" ? "سنوي" : "شهري"})</p><p>ساري حتى: ${expiresAt.toLocaleDateString("ar")}</p></div>`,
+      html: `<div dir="rtl" style="font-family:sans-serif"><h2>تم تفعيل اشتراكك ✅</h2><p>الباقة: ${plan.name} (${interval === "yearly" ? "سنوي" : "شهري"})</p><p>الحصة: ${quotaLine}، كل إعلان يبقى منشورًا ${plan.listingLifetimeDays} يومًا</p><p>ساري حتى: ${expiresAt.toLocaleDateString("ar")}</p></div>`,
     }).catch((err) => console.error("[mail] subscription confirmation failed:", err));
   }
 

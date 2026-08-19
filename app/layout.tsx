@@ -5,8 +5,8 @@ import Footer from "@/components/Footer";
 import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "شامل — إيجارات ونقل بثقة",
-  description: "منصة لتأجير العقارات والأراضي والشاليهات والمنتجعات والفنادق والسيارات والدراجات والقوارب والكرفان، ونشر خدمات النقل العام والمندوب والرافعات والمعدات الثقيلة.",
+  title: "شامل — إيجار وبيع ونقل بثقة",
+  description: "منصة لتأجير وبيع العقارات والأراضي والشاليهات والمنتجعات والفنادق والسيارات والدراجات والقوارب والكرفان، ونشر خدمات النقل العام والمندوب والرافعات والمعدات الثقيلة.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

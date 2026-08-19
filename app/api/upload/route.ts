@@ -29,7 +29,6 @@ export async function POST(req: NextRequest) {
     const uploadDir = path.join(process.cwd(), "public", "uploads");
     if (!useBlob) await mkdir(uploadDir, { recursive: true });
 
-    const urls: string[] = [];
     for (const file of files) {
       if (!ALLOWED.includes(file.type)) {
         return NextResponse.json({ success: false, message: "صيغة الصورة غير مدعومة (JPG, PNG, WEBP فقط)" }, { status: 400 });
@@ -37,18 +36,21 @@ export async function POST(req: NextRequest) {
       if (file.size > MAX_SIZE) {
         return NextResponse.json({ success: false, message: "حجم الصورة يتجاوز 5 ميجابايت" }, { status: 400 });
       }
-      const ext = file.type.split("/")[1];
-      const filename = `${randomUUID()}.${ext}`;
+    }
 
-      if (useBlob) {
-        const blob = await put(`listings/${filename}`, file, { access: "public" });
-        urls.push(blob.url);
-      } else {
+    const urls = await Promise.all(
+      files.map(async (file) => {
+        const ext = file.type.split("/")[1];
+        const filename = `${randomUUID()}.${ext}`;
+        if (useBlob) {
+          const blob = await put(`listings/${filename}`, file, { access: "public" });
+          return blob.url;
+        }
         const bytes = Buffer.from(await file.arrayBuffer());
         await writeFile(path.join(uploadDir, filename), bytes);
-        urls.push(`/uploads/${filename}`);
-      }
-    }
+        return `/uploads/${filename}`;
+      })
+    );
 
     return NextResponse.json({ success: true, urls });
   } catch (err) {
