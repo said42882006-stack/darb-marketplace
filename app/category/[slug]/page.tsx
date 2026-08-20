@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Search } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -20,12 +20,15 @@ export const dynamic = "force-dynamic";
 // app/shop/[id]/page.tsx). Rendered inline here (rather than a full early
 // return) so it still gets the same breadcrumb/hero/CategoryNav chrome as
 // every other category page.
-async function ShopDirectory({ category }: { category: (typeof CATEGORY_MAP)[string] }) {
+async function ShopDirectory({ category, q }: { category: (typeof CATEGORY_MAP)[string]; q?: string }) {
   const now = new Date();
   // Mirrors buildListingWhere's expiresAt filter — a lapsed subscription
   // shouldn't leave the shop in the public directory forever.
   const shops = await prisma.shop.findMany({
-    where: { owner: { shopSubscriptionExpiresAt: { gt: now } } },
+    where: {
+      owner: { shopSubscriptionExpiresAt: { gt: now } },
+      ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+    },
     include: { owner: { select: { shopSubscriptionExpiresAt: true } }, _count: { select: { products: true } } },
     orderBy: { createdAt: "desc" },
     take: 60,
@@ -33,9 +36,23 @@ async function ShopDirectory({ category }: { category: (typeof CATEGORY_MAP)[str
 
   return (
     <>
+      <form method="get" className="flex items-center gap-2 rounded-2xl p-2 shadow-sm bg-white border border-line">
+        <Search className="w-5 h-5 mr-1 text-muted shrink-0" />
+        <input
+          type="text"
+          name="q"
+          defaultValue={q}
+          placeholder="ابحث عن محل بالاسم..."
+          className="flex-1 bg-transparent text-sm focus:outline-none py-2"
+        />
+        <button type="submit" className="shrink-0 rounded-xl px-4 py-2 text-sm font-bold bg-navy text-white hover:bg-navy-deep transition-colors">
+          بحث
+        </button>
+      </form>
+
       <p className="text-sm text-muted">{shops.length} محل متاح</p>
       {shops.length === 0 ? (
-        <div className="text-center py-16 text-muted">ما فيه محلات مسجّلة بعد.</div>
+        <div className="text-center py-16 text-muted">{q ? "ما فيه محلات تطابق بحثك." : "ما فيه محلات مسجّلة بعد."}</div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {shops.map((s) => (
@@ -118,7 +135,7 @@ export default async function CategoryPage({
       </div>
 
       {category.isShop ? (
-        <ShopDirectory category={category} />
+        <ShopDirectory category={category} q={searchParams.q} />
       ) : (
         <>
           <Filters category={category} searchParams={searchParams} />

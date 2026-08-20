@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { SHOP_CATEGORIES } from "@/lib/constants";
 import ContactPanel from "@/components/ContactPanel";
 import ShopProductCard from "@/components/ShopProductCard";
+import MapBlock from "@/components/MapBlock";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +93,10 @@ export default async function ShopPage({ params }: { params: { id: string } }) {
               <Clock className="w-4 h-4 text-teal" />
               <span>{shop.workingHours}</span>
             </div>
+          )}
+
+          {shop.lat != null && shop.lng != null && (
+            <MapBlock lat={shop.lat} lng={shop.lng} label="افتح موقع المحل في خرائط جوجل" />
           )}
 
           <p className="text-sm leading-relaxed text-ink border-t border-line pt-4">{shop.description}</p>

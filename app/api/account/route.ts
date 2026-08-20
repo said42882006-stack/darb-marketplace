@@ -90,5 +90,12 @@ export async function PATCH(req: NextRequest) {
 
   const user = await prisma.user.update({ where: { id: userId }, data });
 
+  // Keep a shop's displayed contact number in sync with its owner's account
+  // phone — otherwise it silently goes stale the moment the owner changes
+  // their number without separately re-opening their shop's edit form.
+  if (data.phone) {
+    await prisma.shop.updateMany({ where: { ownerId: userId }, data: { ownerPhone: data.phone } });
+  }
+
   return NextResponse.json({ success: true, name: user.name, phone: user.phone });
 }
