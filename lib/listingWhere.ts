@@ -4,7 +4,7 @@ import { CATEGORY_ATTRIBUTES } from "./categoryAttributes";
 // lib/carData.ts + lib/categoryFields.ts). Only key names are needed here — the
 // option lists themselves are UI-only and don't affect filtering/storage.
 export const CATEGORY_SELECT_KEYS: Record<string, string[]> = {
-  cars: ["listing_type", "rental_period", "vehicle_type", "make", "model", "year", "import_spec", "transmission", "cylinders", "exterior_color", "interior_color"],
+  cars: ["listing_type", "rental_period", "vehicle_type", "condition", "make", "model", "year", "import_spec", "transmission", "cylinders", "exterior_color", "interior_color"],
   real_estate: ["listing_type", "rental_period", "property_type", "bedrooms", "bathrooms", "beds", "furnished"],
   land: ["listing_type", "rental_period", "land_type", "street_facing"],
   chalets: ["rental_period", "bedrooms", "bathrooms", "beds", "pool"],

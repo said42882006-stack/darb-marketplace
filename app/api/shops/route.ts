@@ -21,9 +21,18 @@ function shopSummary(shop: {
   };
 }
 
+// Must match lib/constants.ts SHOP_CATEGORIES in the mobile/web projects — a
+// shop's category is a free-form string (so an owner can type a custom
+// business type when none of the fixed chips fit), so "other" here means
+// "anything not in this known list", not a literal stored value.
+const KNOWN_SHOP_CATEGORIES = [
+  "clothing", "accessories", "beauty", "electronics", "home", "furniture", "food", "sports", "gifts",
+];
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim();
+  const category = searchParams.get("category")?.trim();
 
   // Mirrors buildListingWhere's expiresAt filter — a shop whose subscription
   // has lapsed shouldn't stay in the public directory forever just because
@@ -33,6 +42,11 @@ export async function GET(req: NextRequest) {
     where: {
       owner: { shopSubscriptionExpiresAt: { gt: new Date() } },
       ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+      ...(category
+        ? category === "other"
+          ? { category: { not: null, notIn: KNOWN_SHOP_CATEGORIES } }
+          : { category }
+        : {}),
     },
     include: { owner: { select: { shopSubscriptionExpiresAt: true } }, _count: { select: { products: true } } },
     orderBy: { createdAt: "desc" },
