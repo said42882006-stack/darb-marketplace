@@ -21,7 +21,12 @@ export async function GET(req: NextRequest) {
     if (viewer?.phone) viewerCountry = parsePhoneNumber(viewer.phone).country.code;
   }
 
-  const where = { ...buildListingWhere(category, searchParams), country: viewerCountry };
+  const featuredOnly = searchParams.get("featured") === "true";
+  const where = {
+    ...buildListingWhere(category, searchParams),
+    country: viewerCountry,
+    ...(featuredOnly ? { featured: true } : {}),
+  };
 
   const orderBy: any[] = [{ priority: "desc" as const }];
   if (sort === "price_asc") orderBy.push({ price: "asc" as const });
