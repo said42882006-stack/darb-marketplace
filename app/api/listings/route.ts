@@ -22,10 +22,15 @@ export async function GET(req: NextRequest) {
   }
 
   const featuredOnly = searchParams.get("featured") === "true";
+  const withinHours = Number(searchParams.get("withinHours"));
   const where = {
     ...buildListingWhere(category, searchParams),
     country: viewerCountry,
     ...(featuredOnly ? { featured: true } : {}),
+    // Backs the mobile home screen's "Latest Listings" shelf/page, which is
+    // meant to be a strict last-24h feed, not just "the newest N regardless
+    // of age" — a quiet Tuesday shouldn't backfill it with week-old posts.
+    ...(withinHours > 0 ? { createdAt: { gte: new Date(Date.now() - withinHours * 60 * 60 * 1000) } } : {}),
   };
 
   const orderBy: any[] = [{ priority: "desc" as const }];
