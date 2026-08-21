@@ -1,11 +1,27 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ChevronLeft, Package, Store } from "lucide-react";
+import { ChevronLeft, Package, Store, Star, User } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { currencySymbolFor } from "@/lib/countryPricing";
+import { relativeTimeAr } from "@/lib/relativeTime";
 import ContactPanel from "@/components/ContactPanel";
 import ListingGallery from "@/components/ListingGallery";
+
+function StarRow({ rating, size = 14 }: { rating: number; size?: number }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star
+          key={n}
+          width={size}
+          height={size}
+          className={n <= Math.round(rating) ? "text-amber fill-amber" : "text-line fill-line"}
+        />
+      ))}
+    </div>
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -31,14 +47,24 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 }
 
 export default async function ProductPage({ params }: { params: { id: string } }) {
-  const product = await prisma.shopProduct.findUnique({
-    where: { id: params.id },
-    include: { shop: { include: { owner: { select: { shopSubscriptionExpiresAt: true } } } } },
-  });
+  const [product, reviews, ratingAgg] = await Promise.all([
+    prisma.shopProduct.findUnique({
+      where: { id: params.id },
+      include: { shop: { include: { owner: { select: { shopSubscriptionExpiresAt: true } } } } },
+    }),
+    prisma.productReview.findMany({
+      where: { productId: params.id },
+      include: { user: { select: { name: true, photo: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.productReview.aggregate({ where: { productId: params.id }, _avg: { rating: true }, _count: true }),
+  ]);
   if (!product) notFound();
 
   const images = parseImages(product.images);
   const shopActive = !!product.shop.owner.shopSubscriptionExpiresAt && product.shop.owner.shopSubscriptionExpiresAt > new Date();
+  const averageRating = ratingAgg._avg.rating ?? 0;
+  const reviewCount = ratingAgg._count;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6">
@@ -92,6 +118,40 @@ export default async function ProductPage({ params }: { params: { id: string } }
 
           <h2 className="text-sm font-bold text-navy border-t border-line pt-4">كل التفاصيل</h2>
           <p className="text-sm leading-relaxed text-ink">{product.description}</p>
+
+          <h2 className="text-sm font-bold text-navy border-t border-line pt-4">التقييمات والتعليقات</h2>
+          <div className="flex items-center gap-2">
+            <StarRow rating={averageRating} size={16} />
+            <span className="text-xs font-bold text-ink">
+              {reviewCount > 0 ? `${averageRating.toFixed(1)} (${reviewCount} تقييم)` : "لا توجد تقييمات بعد"}
+            </span>
+          </div>
+          {reviews.length === 0 ? (
+            <p className="text-xs text-muted">لا توجد تعليقات بعد.</p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {reviews.map((r) => (
+                <div key={r.id} className="flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-full overflow-hidden bg-sand shrink-0 flex items-center justify-center">
+                    {r.user.photo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={r.user.photo} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <User className="w-4 h-4 text-muted" />
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-ink">{r.user.name}</span>
+                      <StarRow rating={r.rating} size={11} />
+                    </div>
+                    <p className="text-sm text-ink leading-relaxed">{r.body}</p>
+                    <span className="text-[11px] text-muted">{relativeTimeAr(r.createdAt)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {shopActive ? (
             <ContactPanel phone={product.shop.ownerPhone} title={product.name} shopId={product.shop.id} kind="product" />

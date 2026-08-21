@@ -3,10 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/mobileAuth";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
-  const product = await prisma.shopProduct.findUnique({
-    where: { id: params.id },
-    include: { shop: { include: { owner: { select: { shopSubscriptionExpiresAt: true } } } } },
-  });
+  const [product, ratingAgg] = await Promise.all([
+    prisma.shopProduct.findUnique({
+      where: { id: params.id },
+      include: { shop: { include: { owner: { select: { shopSubscriptionExpiresAt: true } } } } },
+    }),
+    prisma.productReview.aggregate({ where: { productId: params.id }, _avg: { rating: true }, _count: true }),
+  ]);
   if (!product) {
     return NextResponse.json({ success: false, message: "المنتج غير موجود" }, { status: 404 });
   }
@@ -18,6 +21,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
     product: {
       id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description,
       images: product.images, available: product.available, country: product.shop.country,
+      averageRating: ratingAgg._avg.rating ?? 0, reviewCount: ratingAgg._count,
     },
     shop: {
       id: product.shop.id, ownerId: product.shop.ownerId, name: product.shop.name, avatar: product.shop.avatar,

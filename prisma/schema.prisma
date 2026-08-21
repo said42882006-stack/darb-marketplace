@@ -36,6 +36,7 @@ model User {
   buyerConversations  Conversation[] @relation("BuyerConversations")
   sellerConversations Conversation[] @relation("SellerConversations")
   messages            Message[]
+  productReviews      ProductReview[]
 }
 
 // Verifies a phone number via WhatsApp OTP independently of any User account —
@@ -224,5 +225,25 @@ model ShopProduct {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  reviews     ProductReview[]
+
   @@index([shopId])
+}
+
+// A customer's rating + comment on a shop product — one per user per product
+// (posting again edits the existing one instead of stacking duplicates, which
+// also keeps the average rating meaningful without needing purchase verification).
+model ProductReview {
+  id        String      @id @default(cuid())
+  productId String
+  product   ShopProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int // 1-5
+  body      String
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([productId, userId])
+  @@index([productId])
 }
