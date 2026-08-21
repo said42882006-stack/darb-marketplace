@@ -33,15 +33,17 @@ export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim();
   const category = searchParams.get("category")?.trim();
+  const country = searchParams.get("country")?.trim();
 
-  // Mirrors buildListingWhere's expiresAt filter — a shop whose subscription
-  // has lapsed shouldn't stay in the public directory forever just because
-  // it was active once. It's still reachable by direct link (GET /api/shops/:id
-  // keeps returning it) so an old favorite/share link doesn't just 404.
+  // Unlike regular listings, the shop directory isn't scoped to the viewer's
+  // own country by default (a browsing customer may want to see shops from
+  // any of the supported countries) — the mobile app instead offers an
+  // explicit country filter, "all countries" (no param) being the default.
   const shops = await prisma.shop.findMany({
     where: {
       owner: { shopSubscriptionExpiresAt: { gt: new Date() } },
       ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+      ...(country ? { country } : {}),
       ...(category
         ? category === "other"
           ? { category: { not: null, notIn: KNOWN_SHOP_CATEGORIES } }
