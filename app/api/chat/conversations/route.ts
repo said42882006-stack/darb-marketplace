@@ -26,6 +26,11 @@ export async function GET(req: NextRequest) {
         where: { conversationId: c.id, senderId: { not: userId }, read: false },
       });
       const lastMsg = c.messages[0];
+      // `lastMessage` keeps the pre-formatted Arabic placeholder for the
+      // (Arabic-only) website's inbox page. `lastMessageType` is sent
+      // alongside it so the mobile app — which supports Arabic/English —
+      // can build its own localized "📷 Photo" / "🎤 Voice message" text
+      // instead of always getting the Arabic one.
       const lastMessage = lastMsg
         ? lastMsg.type === "image"
           ? "📷 صورة"
@@ -39,6 +44,7 @@ export async function GET(req: NextRequest) {
         listingId: c.listingId,
         otherUserName: otherUser.name,
         otherUserPhoto: otherUser.photo,
+        lastMessageType: lastMsg?.type ?? null,
         lastMessage,
         lastMessageAt: lastMsg?.createdAt ?? c.createdAt,
         unreadCount,
