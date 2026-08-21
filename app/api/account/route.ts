@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { toE164Oman } from "@/lib/phone";
 import { resolveUserId } from "@/lib/mobileAuth";
+import { parsePhoneNumber } from "@/lib/countries";
 import { PLANS } from "@/lib/constants";
 
 // Used by the mobile app (no server-rendered account page there) to fetch the
@@ -90,11 +91,15 @@ export async function PATCH(req: NextRequest) {
 
   const user = await prisma.user.update({ where: { id: userId }, data });
 
-  // Keep a shop's displayed contact number in sync with its owner's account
-  // phone — otherwise it silently goes stale the moment the owner changes
-  // their number without separately re-opening their shop's edit form.
+  // Keep a shop's displayed contact number (and the currency its products are
+  // shown in) in sync with its owner's account phone — otherwise both silently
+  // go stale the moment the owner changes their number without separately
+  // re-opening their shop's edit form.
   if (data.phone) {
-    await prisma.shop.updateMany({ where: { ownerId: userId }, data: { ownerPhone: data.phone } });
+    await prisma.shop.updateMany({
+      where: { ownerId: userId },
+      data: { ownerPhone: data.phone, country: parsePhoneNumber(data.phone).country.code },
+    });
   }
 
   return NextResponse.json({ success: true, name: user.name, phone: user.phone });

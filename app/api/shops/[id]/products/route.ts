@@ -52,6 +52,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   return NextResponse.json({
     success: true,
-    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images, available: product.available },
+    product: {
+      id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description,
+      images: product.images, available: product.available, country: shop.country,
+    },
   });
 }

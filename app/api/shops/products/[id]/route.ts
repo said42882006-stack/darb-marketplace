@@ -15,10 +15,13 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
   return NextResponse.json({
     success: true,
-    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images, available: product.available },
+    product: {
+      id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description,
+      images: product.images, available: product.available, country: product.shop.country,
+    },
     shop: {
       id: product.shop.id, ownerId: product.shop.ownerId, name: product.shop.name, avatar: product.shop.avatar,
-      ownerPhone: product.shop.ownerPhone, subscriptionActive,
+      ownerPhone: product.shop.ownerPhone, country: product.shop.country, subscriptionActive,
     },
   });
 }
@@ -56,7 +59,10 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 
   return NextResponse.json({
     success: true,
-    product: { id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description, images: product.images, available: product.available },
+    product: {
+      id: product.id, shopId: product.shopId, name: product.name, price: product.price, description: product.description,
+      images: product.images, available: product.available, country: auth.product.shop.country,
+    },
   });
 }
 

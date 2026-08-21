@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ChevronLeft, Package, Store } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { currencySymbolFor } from "@/lib/countryPricing";
 import ContactPanel from "@/components/ContactPanel";
 import ListingGallery from "@/components/ListingGallery";
 
@@ -18,10 +19,10 @@ function parseImages(images: string): string[] {
 }
 
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
-  const product = await prisma.shopProduct.findUnique({ where: { id: params.id } });
+  const product = await prisma.shopProduct.findUnique({ where: { id: params.id }, include: { shop: { select: { country: true } } } });
   if (!product) return { title: "المنتج غير موجود — شامل" };
   const images = parseImages(product.images);
-  const title = `${product.name} — ${product.price} ر.ع. | شامل`;
+  const title = `${product.name} — ${product.price} ${currencySymbolFor(product.shop.country)} | شامل`;
   return {
     title,
     description: product.description.slice(0, 160),
@@ -64,7 +65,7 @@ export default async function ProductPage({ params }: { params: { id: string } }
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-baseline gap-2">
               <span className="text-3xl font-bold text-teal font-num">{product.price}</span>
-              <span className="text-sm text-muted">ر.ع.</span>
+              <span className="text-sm text-muted">{currencySymbolFor(product.shop.country)}</span>
             </div>
             {!product.available && (
               <span className="text-xs font-bold text-white bg-ink/80 rounded-full px-3 py-1">غير متوفر حاليًا</span>

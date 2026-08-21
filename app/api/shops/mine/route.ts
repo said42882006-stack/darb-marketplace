@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       ? {
           id: shop.id, ownerId: shop.ownerId, name: shop.name, description: shop.description,
           coverPhoto: shop.coverPhoto, avatar: shop.avatar, location: shop.location, lat: shop.lat, lng: shop.lng,
-          ownerPhone: shop.ownerPhone, category: shop.category, workingHours: shop.workingHours,
+          ownerPhone: shop.ownerPhone, country: shop.country, category: shop.category, workingHours: shop.workingHours,
           subscriptionActive, createdAt: shop.createdAt,
         }
       : null,

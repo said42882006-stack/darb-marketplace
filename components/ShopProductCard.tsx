@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Package } from "lucide-react";
+import { currencySymbolFor } from "@/lib/countryPricing";
 
 export interface ShopProductCardData {
   id: string;
@@ -7,6 +8,7 @@ export interface ShopProductCardData {
   price: number;
   images: string;
   available: boolean;
+  country?: string | null;
 }
 
 function firstImage(images: string): string | null {
@@ -36,7 +38,7 @@ export default function ShopProductCard({ product }: { product: ShopProductCardD
           </span>
         )}
         <span className="absolute bottom-2 right-2 bg-navy-deep/85 text-white text-xs font-bold rounded-md px-2 py-1">
-          {product.price} ر.ع.
+          {product.price} {currencySymbolFor(product.country)}
         </span>
       </div>
       <div className="p-2">

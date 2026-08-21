@@ -202,6 +202,7 @@ model Shop {
   lat         Float?
   lng         Float?
   ownerPhone  String
+  country     String   @default("OM") // ISO code derived from ownerPhone, same convention as Listing.country — lets products show prices in the shop's own currency
   category      String?  // broad shop type (e.g. "ملابس وأزياء") — lets a browsing customer tell what the shop sells at a glance, regardless of what kind of goods it carries
   workingHours  String?  // free text, e.g. "يوميًا 9ص - 10م" — deliberately unstructured so it fits any business's schedule
   createdAt   DateTime @default(now())

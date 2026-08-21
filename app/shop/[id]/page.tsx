@@ -115,7 +115,7 @@ export default async function ShopPage({ params }: { params: { id: string } }) {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {shop.products.map((p) => (
-                <ShopProductCard key={p.id} product={{ id: p.id, name: p.name, price: p.price, images: p.images, available: p.available }} />
+                <ShopProductCard key={p.id} product={{ id: p.id, name: p.name, price: p.price, images: p.images, available: p.available, country: shop.country }} />
               ))}
             </div>
           )}

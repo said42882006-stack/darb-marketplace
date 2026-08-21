@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveUserId } from "@/lib/mobileAuth";
+import { parsePhoneNumber } from "@/lib/countries";
 
 function shopSummary(shop: {
   id: string; name: string; location: string | null; coverPhoto: string | null; avatar: string | null; category: string | null;
@@ -69,6 +70,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: "الحقول المطلوبة غير مكتملة" }, { status: 400 });
   }
 
+  const resolvedOwnerPhone = ownerPhone || user.phone;
+
   const shop = await prisma.shop.create({
     data: {
       ownerId: userId,
@@ -79,7 +82,8 @@ export async function POST(req: NextRequest) {
       location: location.trim(),
       lat: typeof lat === "number" ? lat : null,
       lng: typeof lng === "number" ? lng : null,
-      ownerPhone: ownerPhone || user.phone,
+      ownerPhone: resolvedOwnerPhone,
+      country: parsePhoneNumber(resolvedOwnerPhone).country.code,
       category: category || null,
       workingHours: workingHours?.trim() || null,
     },
@@ -90,7 +94,7 @@ export async function POST(req: NextRequest) {
     shop: {
       id: shop.id, ownerId: shop.ownerId, name: shop.name, description: shop.description,
       coverPhoto: shop.coverPhoto, avatar: shop.avatar, location: shop.location, lat: shop.lat, lng: shop.lng,
-      ownerPhone: shop.ownerPhone, category: shop.category, workingHours: shop.workingHours,
+      ownerPhone: shop.ownerPhone, country: shop.country, category: shop.category, workingHours: shop.workingHours,
       subscriptionActive: true, createdAt: shop.createdAt,
     },
   });
