@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CATEGORIES } from "@/lib/constants";
+import { parsePhoneNumber } from "@/lib/countries";
+import { currencySymbolFor } from "@/lib/countryPricing";
 import ImageUploader from "./ImageUploader";
 import LocationPicker, { LocationValue } from "./LocationPicker";
 
@@ -30,6 +32,7 @@ export default function EditAdForm({
   initialToPlace: string;
 }) {
   const router = useRouter();
+  const currencySymbol = currencySymbolFor(initialOwnerPhone ? parsePhoneNumber(initialOwnerPhone).country.code : "OM");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -104,7 +107,7 @@ export default function EditAdForm({
             className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal" />
         </label>
         <label className="text-sm font-medium text-ink">
-          السعر (ر.ع.)
+          السعر ({currencySymbol})
           <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
             className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal" />
         </label>

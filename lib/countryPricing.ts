@@ -50,3 +50,12 @@ export function getLocalPrice(basePriceOMR: number, countryCode: string): LocalP
   const displayAmount = Math.round(omrCharged * pricing.rateFromOMR * 100) / 100;
   return { displayAmount, currency: pricing.currency, currencySymbol: pricing.currencySymbol, omrCharged };
 }
+
+// A listing's price is entered and stored as-is in its own poster's local
+// currency (no conversion — listings are always segmented by country, so
+// two different currencies are never compared against each other). This
+// just resolves the right symbol to label that number with, e.g. "ر.س" for
+// a Saudi listing instead of assuming every price is Omani Rial.
+export function currencySymbolFor(countryCode?: string | null): string {
+  return (COUNTRY_PRICING[countryCode ?? "OM"] ?? COUNTRY_PRICING.OM).currencySymbol;
+}

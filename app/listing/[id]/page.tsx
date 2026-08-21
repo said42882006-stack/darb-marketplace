@@ -13,6 +13,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getRegionsForCountry, getCitiesForCountry } from "@/lib/countryLocations";
 import { parsePhoneNumber } from "@/lib/countries";
+import { currencySymbolFor } from "@/lib/countryPricing";
 import Badge from "@/components/Badge";
 import RouteLine from "@/components/RouteLine";
 import ContactPanel from "@/components/ContactPanel";
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 
   const cat = CATEGORY_MAP[listing.category];
   const images = parseImages(listing.images);
-  const title = `${listing.title} — ${listing.price} ر.ع. ${cat?.unit ?? ""} | شامل`;
+  const title = `${listing.title} — ${listing.price} ${currencySymbolFor(listing.country)} ${cat?.unit ?? ""} | شامل`;
   const description = listing.description.slice(0, 160);
 
   return {
@@ -182,7 +183,7 @@ export default async function ListingPage({ params }: { params: { id: string } }
           {/* Price — prominent, OpenSooq-style */}
           <div className="flex items-baseline gap-2">
             <span className="text-3xl font-bold text-teal font-num">{listing.price}</span>
-            <span className="text-sm text-muted">ر.ع. {cat.unit}</span>
+            <span className="text-sm text-muted">{currencySymbolFor(listing.country)} {cat.unit}</span>
           </div>
 
           <div className="flex items-center gap-2">

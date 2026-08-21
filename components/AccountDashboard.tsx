@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { User, Trash2, Pencil, CreditCard, CheckCircle2, Clock } from "lucide-react";
 import { CATEGORY_MAP } from "@/lib/constants";
+import { parsePhoneNumber } from "@/lib/countries";
+import { currencySymbolFor } from "@/lib/countryPricing";
 import PhoneOtpForm from "./PhoneOtpForm";
 import AvatarUploader from "./AvatarUploader";
 
@@ -41,6 +43,9 @@ export default function AccountDashboard({
   listings: ListingRow[];
 }) {
   const { update } = useSession();
+  // All rows here belong to this same account, so one currency for the
+  // whole list — derived from the account's own phone, same as a new post.
+  const currencySymbol = currencySymbolFor(phone ? parsePhoneNumber(phone).country.code : "OM");
 
   const [form, setForm] = useState({
     name,
@@ -249,7 +254,7 @@ export default function AccountDashboard({
                   <Link href={`/listing/${l.id}`} className="flex flex-col gap-0.5 min-w-0">
                     <span className="font-medium text-ink truncate">{l.title}</span>
                     <span className="text-xs text-muted flex items-center gap-2">
-                      {CATEGORY_MAP[l.category]?.label ?? l.category} · {l.price} ر.ع.
+                      {CATEGORY_MAP[l.category]?.label ?? l.category} · {l.price} {currencySymbol}
                       {isExpired ? (
                         <span className="text-amber font-bold">· منتهي</span>
                       ) : daysLeft !== null ? (

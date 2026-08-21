@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Gift, CheckCircle2 } from "lucide-react";
 import { CATEGORIES } from "@/lib/constants";
 import { CATEGORY_FIELDS } from "@/lib/categoryFields";
+import { parsePhoneNumber } from "@/lib/countries";
+import { currencySymbolFor } from "@/lib/countryPricing";
 import ImageUploader from "./ImageUploader";
 import LocationPicker, { LocationValue } from "./LocationPicker";
 import CarAttributeFields, { CarAttributeValues } from "./CarAttributeFields";
@@ -27,6 +29,7 @@ export default function PostAdFlow({
   subscriptionExpiresAt?: string | null;
 }) {
   const router = useRouter();
+  const currencySymbol = currencySymbolFor(ownerPhone ? parsePhoneNumber(ownerPhone).country.code : "OM");
 
   const [step, setStep] = useState<Step>("details");
   const [remainingFree, setRemainingFree] = useState(freeRemaining);
@@ -201,7 +204,7 @@ export default function PostAdFlow({
               placeholder="اكتب تفاصيل تهم المستأجر أو المستفيد من الخدمة" />
           </label>
           <label className="text-sm font-medium text-ink">
-            السعر (ر.ع.)
+            السعر ({currencySymbol})
             <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
               className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal"
               placeholder="0" />

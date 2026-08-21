@@ -4,6 +4,7 @@ import { CATEGORY_MAP } from "@/lib/constants";
 import { CATEGORY_ICONS } from "@/lib/categoryIcons";
 import { attributeOptionLabel } from "@/lib/categoryAttributes";
 import { relativeTimeAr } from "@/lib/relativeTime";
+import { currencySymbolFor } from "@/lib/countryPricing";
 import Badge from "./Badge";
 import RouteLine from "./RouteLine";
 
@@ -30,6 +31,7 @@ export interface ListingCardData {
   title: string;
   description: string;
   price: number;
+  country?: string | null;
   location?: string | null;
   fromPlace?: string | null;
   toPlace?: string | null;
@@ -90,7 +92,7 @@ export default function ListingCard({ listing }: { listing: ListingCardData & { 
               </>
             )}
           </span>
-          <span className="text-lg font-bold text-teal font-num">{listing.price} ر.ع.</span>
+          <span className="text-lg font-bold text-teal font-num">{listing.price} {currencySymbolFor(listing.country)}</span>
         </div>
       </div>
     </Link>
