@@ -37,6 +37,9 @@ model User {
   sellerConversations Conversation[] @relation("SellerConversations")
   messages            Message[]
   productReviews      ProductReview[]
+  sellerReviewsReceived SellerReview[] @relation("SellerReviewsReceived")
+  sellerReviewsWritten  SellerReview[] @relation("SellerReviewsWritten")
+  savedSearches         SavedSearch[]
 }
 
 // Verifies a phone number via WhatsApp OTP independently of any User account —
@@ -246,4 +249,42 @@ model ProductReview {
 
   @@unique([productId, userId])
   @@index([productId])
+}
+
+// A buyer's rating + comment on a regular listing's seller (not tied to any
+// one listing — it's a reputation score on the person) — same one-per-pair
+// upsert convention as ProductReview, and no purchase verification either,
+// since this is a contact-to-negotiate marketplace with no in-app checkout.
+model SellerReview {
+  id        String   @id @default(cuid())
+  sellerId  String
+  seller    User     @relation("SellerReviewsReceived", fields: [sellerId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation("SellerReviewsWritten", fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int // 1-5
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([sellerId, userId])
+  @@index([sellerId])
+}
+
+// A user's saved search filter — replayed against every newly-posted
+// listing so its owner can be pushed a notification when a match appears.
+// `params` is the exact query string GET /api/listings would be called
+// with (category, q, min/max, per-category attribute keys, etc.) so
+// matching can reuse buildListingWhere() verbatim instead of a second
+// parallel filter schema.
+model SavedSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  label     String // human-readable summary shown in "My Saved Searches"
+  params    String // URL-encoded query string, e.g. "category=cars&make=%D8%AA%D9%88%D9%8A%D9%88%D8%AA%D8%A7&min=1000"
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([category])
 }

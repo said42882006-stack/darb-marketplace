@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { FREE_LISTINGS_LIMIT, MAX_LISTING_IMAGES, LISTING_LIFETIME_DAYS, SINGLE_LISTING_LIFETIME_DAYS, PLANS } from "@/lib/constants";
 import { resolveUserId } from "@/lib/mobileAuth";
 import { buildListingWhere } from "@/lib/listingWhere";
-import { notifyAllUsersOfNewListing } from "@/lib/expoPush";
+import { notifyAllUsersOfNewListing, notifySavedSearchMatches } from "@/lib/expoPush";
 import { parsePhoneNumber } from "@/lib/countries";
 
 export async function GET(req: NextRequest) {
@@ -23,9 +23,14 @@ export async function GET(req: NextRequest) {
 
   const featuredOnly = searchParams.get("featured") === "true";
   const withinHours = Number(searchParams.get("withinHours"));
+  const sellerId = searchParams.get("userId");
   const where = {
     ...buildListingWhere(category, searchParams),
-    country: viewerCountry,
+    // A seller's own profile page shows every listing they've posted,
+    // regardless of the viewer's own country — same as opening one of their
+    // listings directly by link, which was never country-gated either.
+    // General browsing (no userId) stays scoped to the viewer's country.
+    ...(sellerId ? { userId: sellerId } : { country: viewerCountry }),
     ...(featuredOnly ? { featured: true } : {}),
     // Backs the mobile home screen's "Latest Listings" shelf/page, which is
     // meant to be a strict last-24h feed, not just "the newest N regardless
@@ -156,6 +161,12 @@ export async function POST(req: NextRequest) {
       console.error("[push] notifyAllUsersOfNewListing failed:", err)
     );
   }
+  // Independent of any plan — anyone with a matching saved search gets
+  // notified, same as the featured/priority checks above being plan-gated
+  // doesn't affect this.
+  notifySavedSearchMatches(listing).catch((err) =>
+    console.error("[push] notifySavedSearchMatches failed:", err)
+  );
 
   return NextResponse.json({ success: true, listing });
 }

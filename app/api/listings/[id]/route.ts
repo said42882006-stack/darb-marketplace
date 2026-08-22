@@ -5,15 +5,20 @@ import { resolveUserId } from "@/lib/mobileAuth";
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const isEditFetch = new URL(req.url).searchParams.get("edit") === "1";
   const listing = isEditFetch
-    ? await prisma.listing.findUnique({ where: { id: params.id } })
+    ? await prisma.listing.findUnique({ where: { id: params.id }, include: { user: { select: { photo: true } } } })
     : await prisma.listing.update({
         where: { id: params.id },
         data: { views: { increment: 1 } },
+        include: { user: { select: { photo: true } } },
       }).catch(() => null);
   if (!listing) {
     return NextResponse.json({ message: "الإعلان غير موجود" }, { status: 404 });
   }
-  return NextResponse.json({ listing });
+  // The seller-profile link on the listing detail page needs a live avatar —
+  // `ownerName`/`ownerPhone` are snapshotted onto the listing at posting
+  // time, but there's no `ownerPhoto` column, so it's joined in fresh here.
+  const { user, ...rest } = listing;
+  return NextResponse.json({ listing: { ...rest, ownerPhoto: user?.photo ?? null } });
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
