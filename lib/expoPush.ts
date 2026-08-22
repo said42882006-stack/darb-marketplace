@@ -65,10 +65,11 @@ export async function notifyAllUsersOfNewListing(
 export async function notifySavedSearchMatches(listing: { id: string; title: string; category: string; userId: string | null }) {
   const { prisma } = await import("./prisma");
   const { buildListingWhere } = await import("./listingWhere");
+  const { parsePhoneNumber } = await import("./countries");
 
   const savedSearches = await prisma.savedSearch.findMany({
     where: { category: listing.category, ...(listing.userId ? { userId: { not: listing.userId } } : {}) },
-    include: { user: { select: { pushToken: true } } },
+    include: { user: { select: { pushToken: true, phone: true } } },
   });
   if (savedSearches.length === 0) return;
 
@@ -76,7 +77,11 @@ export async function notifySavedSearchMatches(listing: { id: string; title: str
   for (const search of savedSearches) {
     if (!search.user.pushToken) continue;
     const params = new URLSearchParams(search.params);
-    const where = { ...buildListingWhere(search.category, params), id: listing.id };
+    // GET /api/listings always scopes browsing to the viewer's own country —
+    // a saved search has to honor that too, or its owner would get notified
+    // about listings they'd never actually see if they re-ran the search.
+    const ownerCountry = search.user.phone ? parsePhoneNumber(search.user.phone).country.code : "OM";
+    const where = { ...buildListingWhere(search.category, params), country: ownerCountry, id: listing.id };
     const found = await prisma.listing.findFirst({ where });
     if (found) matchedTokens.push(search.user.pushToken);
   }
