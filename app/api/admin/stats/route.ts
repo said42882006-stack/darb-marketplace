@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resolveAdminUserId } from "@/lib/adminAuth";
 import { parsePhoneNumber } from "@/lib/countries";
-import { getPlansWithPricing, getShopPlanWithPricing } from "@/lib/planPricing";
+import { getAdminPricingMatrix } from "@/lib/planPricing";
 
 // There's no stored ledger of what was actually charged historically
 // (PendingPayment never persisted the amount) — so "revenue" here is an
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   }
 
   const now = new Date();
-  const [totalUsers, activeSubscribers, totalListings, activeListings, totalShops, activeShops, plans, shopPlan] = await Promise.all([
+  const [totalUsers, activeSubscribers, totalListings, activeListings, totalShops, activeShops, matrix] = await Promise.all([
     prisma.user.count(),
     prisma.subscriber.findMany({
       where: { active: true, expiresAt: { gt: now } },
@@ -26,9 +26,13 @@ export async function GET(req: NextRequest) {
     prisma.listing.count({ where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } }),
     prisma.shop.count(),
     prisma.shop.count({ where: { owner: { shopSubscriptionExpiresAt: { gt: now } } } }),
-    getPlansWithPricing(),
-    getShopPlanWithPricing(),
+    getAdminPricingMatrix(),
   ]);
+  // Prices can now differ per country (admin overrides), so revenue has to
+  // be priced per subscriber's own country rather than one global number —
+  // the full matrix (already resolved for every plan × country) makes that
+  // a plain lookup instead of a DB round-trip per subscriber.
+  const priceLookup = new Map(matrix.map((c) => [`${c.planId}|${c.country}`, c]));
 
   // Per-plan counts + per-country breakdown, in one pass over the active
   // subscriber list — country isn't a stored column, so it's derived from
@@ -40,9 +44,9 @@ export async function GET(req: NextRequest) {
     byPlan[sub.planId] = (byPlan[sub.planId] ?? 0) + 1;
     const country = sub.user?.phone ? parsePhoneNumber(sub.user.phone).country.code : "OM";
     byCountry[country] = (byCountry[country] ?? 0) + 1;
-    const plan = plans.find((p) => p.id === sub.planId);
-    if (plan) {
-      monthlyRevenueEstimateOMR += sub.interval === "yearly" ? plan.yearlyPriceOMR / 12 : plan.monthlyPriceOMR;
+    const price = priceLookup.get(`${sub.planId}|${country}`);
+    if (price) {
+      monthlyRevenueEstimateOMR += sub.interval === "yearly" ? (price.yearlyPriceOMR ?? price.monthlyPriceOMR * 12) / 12 : price.monthlyPriceOMR;
     }
   }
 
@@ -51,11 +55,12 @@ export async function GET(req: NextRequest) {
     select: { phone: true },
   });
   const shopByCountry: Record<string, number> = {};
+  let shopMonthlyRevenueEstimateOMR = 0;
   for (const s of shopSubscribers) {
     const country = s.phone ? parsePhoneNumber(s.phone).country.code : "OM";
     shopByCountry[country] = (shopByCountry[country] ?? 0) + 1;
+    shopMonthlyRevenueEstimateOMR += priceLookup.get(`shop|${country}`)?.monthlyPriceOMR ?? 0;
   }
-  const shopMonthlyRevenueEstimateOMR = shopSubscribers.length * shopPlan.monthlyPriceOMR;
 
   return NextResponse.json({
     success: true,

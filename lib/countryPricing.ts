@@ -51,6 +51,18 @@ export function getLocalPrice(basePriceOMR: number, countryCode: string): LocalP
   return { displayAmount, currency: pricing.currency, currencySymbol: pricing.currencySymbol, omrCharged };
 }
 
+// Converts an ALREADY-RESOLVED OMR amount (from lib/planPricing.ts's
+// resolveOMR — override or base×multiplier, already decided) into the
+// buyer's local currency for display. Deliberately does NOT touch
+// economicMultiplier again — that discount is baked into omrAmount already;
+// re-applying it here would silently double-discount. Use getLocalPrice
+// only when you have a raw, not-yet-discounted base price.
+export function formatLocalDisplay(omrAmount: number, countryCode: string): { displayAmount: number; currency: string; currencySymbol: string } {
+  const pricing = COUNTRY_PRICING[countryCode] ?? COUNTRY_PRICING.OM;
+  const displayAmount = Math.round(omrAmount * pricing.rateFromOMR * 100) / 100;
+  return { displayAmount, currency: pricing.currency, currencySymbol: pricing.currencySymbol };
+}
+
 // A listing's price is entered and stored as-is in its own poster's local
 // currency (no conversion — listings are always segmented by country, so
 // two different currencies are never compared against each other). This

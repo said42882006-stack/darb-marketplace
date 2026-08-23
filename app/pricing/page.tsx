@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, Sparkles, Frame } from "lucide-react";
 import { PLANS, Plan, SINGLE_LISTING_PRICE_OMR, SINGLE_LISTING_LIFETIME_DAYS } from "@/lib/constants";
 import { parsePhoneNumber } from "@/lib/countries";
-import { getLocalPrice } from "@/lib/countryPricing";
+import { formatLocalDisplay } from "@/lib/countryPricing";
 import PaymentModal from "@/components/PaymentModal";
 
 type Interval = "monthly" | "yearly";
@@ -18,13 +18,19 @@ export default function PricingPage() {
   const [payingPlan, setPayingPlan] = useState<Plan | null>(null);
   const [payingFrame, setPayingFrame] = useState(false);
   // Static PLANS is only the fallback shown for an instant before this
-  // resolves — live, admin-editable prices come from /api/plans so a price
-  // change on /admin shows up here without a redeploy.
+  // resolves — live, admin-editable prices (global or per-country) come
+  // from /api/plans so a price change on /admin shows up here without a
+  // redeploy. Values returned are already resolved for `countryCode` — no
+  // further multiplier math needed on this side, only currency conversion.
   const [plans, setPlans] = useState<Plan[]>(PLANS);
   const [singleListingPrice, setSingleListingPrice] = useState(SINGLE_LISTING_PRICE_OMR);
 
+  const phone = (session?.user as any)?.phone as string | undefined;
+  const countryCode = phone ? parsePhoneNumber(phone).country.code : "OM";
+  const isOman = countryCode === "OM";
+
   useEffect(() => {
-    fetch("/api/plans")
+    fetch(`/api/plans?country=${countryCode}`)
       .then((res) => res.json())
       .then((data) => {
         if (data?.success) {
@@ -33,11 +39,7 @@ export default function PricingPage() {
         }
       })
       .catch(() => {});
-  }, []);
-
-  const phone = (session?.user as any)?.phone as string | undefined;
-  const countryCode = phone ? parsePhoneNumber(phone).country.code : "OM";
-  const isOman = countryCode === "OM";
+  }, [countryCode]);
 
   const requireLogin = () => {
     if (!session?.user) {
@@ -77,11 +79,11 @@ export default function PricingPage() {
         </div>
         <div className="flex items-center gap-4 shrink-0">
           {(() => {
-            const local = getLocalPrice(singleListingPrice, countryCode);
+            const local = formatLocalDisplay(singleListingPrice, countryCode);
             return (
               <span className="text-2xl font-bold text-teal font-num">
                 {local.displayAmount}<span className="text-sm text-muted"> {local.currencySymbol}</span>
-                {!isOman && <span className="text-xs text-muted block">({local.omrCharged} ر.ع.)</span>}
+                {!isOman && <span className="text-xs text-muted block">({singleListingPrice} ر.ع.)</span>}
               </span>
             );
           })()}
@@ -122,7 +124,7 @@ export default function PricingPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         {plans.map((p) => {
           const basePrice = interval === "yearly" ? p.yearlyPriceOMR : p.monthlyPriceOMR;
-          const local = getLocalPrice(basePrice, countryCode);
+          const local = formatLocalDisplay(basePrice, countryCode);
           return (
             <div
               key={p.id}
@@ -140,7 +142,7 @@ export default function PricingPage() {
               <div>
                 <span className="text-3xl font-bold text-teal font-num">{local.displayAmount}</span>
                 <span className="text-sm text-muted"> {local.currencySymbol} / {interval === "yearly" ? "سنة" : "شهر"}</span>
-                {!isOman && <span className="text-xs text-muted block">({local.omrCharged} ر.ع.)</span>}
+                {!isOman && <span className="text-xs text-muted block">({basePrice} ر.ع.)</span>}
               </div>
               <ul className="flex flex-col gap-2 text-sm text-ink">
                 {p.features.map((f) => (

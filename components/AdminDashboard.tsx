@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Users, CreditCard, ListChecks, Store, TrendingUp, Check, LayoutGrid, Tags, Flag } from "lucide-react";
+import { Users, CreditCard, ListChecks, Store, TrendingUp, LayoutGrid, Tags, Flag } from "lucide-react";
 import { Plan, SHOP_PLAN } from "@/lib/constants";
 import { NEIGHBOR_COUNTRIES } from "@/lib/countries";
+import PricingTab from "./admin/PricingTab";
 import CategoriesTab from "./admin/CategoriesTab";
 import UsersTab from "./admin/UsersTab";
 import ReportsTab from "./admin/ReportsTab";
@@ -73,92 +74,6 @@ function BreakdownList({ title, rows }: { title: string; rows: { label: string; 
   );
 }
 
-// One editable price row: a plan id plus its monthly (and, except for the
-// one-off single-listing "إطار", yearly) price, saved independently via
-// PATCH /api/admin/plans the moment "حفظ" is pressed.
-function PriceRow({
-  id,
-  name,
-  monthly,
-  yearly,
-  onSaved,
-}: {
-  id: string;
-  name: string;
-  monthly: number;
-  yearly: number | null;
-  onSaved: () => void;
-}) {
-  const [m, setM] = useState(String(monthly));
-  const [y, setY] = useState(yearly !== null ? String(yearly) : "");
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setM(String(monthly));
-    setY(yearly !== null ? String(yearly) : "");
-  }, [monthly, yearly]);
-
-  const save = async () => {
-    setSaving(true);
-    setError("");
-    setSaved(false);
-    const res = await fetch("/api/admin/plans", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, monthlyPriceOMR: Number(m), yearlyPriceOMR: yearly !== null ? Number(y) : undefined }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setSaving(false);
-    if (!res.ok || !data.success) {
-      setError(data.message ?? "فشل الحفظ");
-      return;
-    }
-    setSaved(true);
-    onSaved();
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 py-3 border-b border-line last:border-0">
-      <span className="font-bold text-navy w-40 shrink-0">{name}</span>
-      <div className="flex items-center gap-2">
-        <label className="text-xs text-muted">شهري (ر.ع.)</label>
-        <input
-          type="number"
-          value={m}
-          onChange={(e) => setM(e.target.value)}
-          className="w-24 rounded-lg border border-line px-2 py-1.5 text-sm font-num"
-        />
-      </div>
-      {yearly !== null && (
-        <div className="flex items-center gap-2">
-          <label className="text-xs text-muted">سنوي (ر.ع.)</label>
-          <input
-            type="number"
-            value={y}
-            onChange={(e) => setY(e.target.value)}
-            className="w-24 rounded-lg border border-line px-2 py-1.5 text-sm font-num"
-          />
-        </div>
-      )}
-      <button
-        onClick={save}
-        disabled={saving}
-        className="rounded-lg px-4 py-1.5 text-sm font-bold bg-navy text-white hover:bg-navy-deep transition-colors disabled:opacity-50"
-      >
-        {saving ? "جارٍ الحفظ..." : "حفظ"}
-      </button>
-      {saved && (
-        <span className="text-xs font-bold text-teal flex items-center gap-1">
-          <Check className="w-3.5 h-3.5" /> تم الحفظ
-        </span>
-      )}
-      {error && <span className="text-xs text-red-600">{error}</span>}
-    </div>
-  );
-}
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<TabId>("overview");
@@ -255,26 +170,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
-      {tab === "pricing" && plansData && (
-        <div className="rounded-2xl border border-line bg-white p-5">
-          <h3 className="font-bold text-navy mb-1">أسعار الباقات</h3>
-          <p className="text-xs text-muted mb-3">أي تعديل هنا ينعكس فورًا (خلال ٣٠ ثانية) على الموقع والتطبيق معًا، بما في ذلك المبلغ الفعلي الذي يُخصم عند الدفع.</p>
-          <div>
-            {plansData.plans.map((p) => (
-              <PriceRow key={p.id} id={p.id} name={p.name} monthly={p.monthlyPriceOMR} yearly={p.yearlyPriceOMR} onSaved={load} />
-            ))}
-            <PriceRow
-              id={plansData.shopPlan.id}
-              name={plansData.shopPlan.name}
-              monthly={plansData.shopPlan.monthlyPriceOMR}
-              yearly={plansData.shopPlan.yearlyPriceOMR}
-              onSaved={load}
-            />
-            <PriceRow id="single_listing" name="إطار — إعلان فردي" monthly={plansData.singleListingPriceOMR} yearly={null} onSaved={load} />
-          </div>
-        </div>
-      )}
-
+      {tab === "pricing" && <PricingTab />}
       {tab === "categories" && <CategoriesTab />}
       {tab === "users" && <UsersTab />}
       {tab === "reports" && <ReportsTab />}

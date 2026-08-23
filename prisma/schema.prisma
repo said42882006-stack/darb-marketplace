@@ -139,17 +139,22 @@ model Subscriber {
   createdAt DateTime @default(now())
 }
 
-// Admin-editable price overrides for the plans defined in lib/constants.ts
-// (id matches Plan.id / SHOP_PLAN.id / "single_listing"). The plan's name,
-// features, and limits stay in code — only price is meant to change often
-// enough to need a database row instead of a deploy. A missing row for a
-// given id just means "use the code default," so this table only needs a
-// row once an admin actually changes that plan's price.
+// Admin-editable, per-country price overrides for the plans defined in
+// lib/constants.ts (planId matches Plan.id / SHOP_PLAN.id / "single_listing").
+// A row with country="OM" overrides that plan's base Oman price; a row for
+// any other country overrides that country specifically, taking priority
+// over the default (base price × that country's standing fair-economic
+// multiplier in lib/countryPricing.ts). No row for a given (planId, country)
+// just means "use the computed default" — see lib/planPricing.ts.
 model PlanPricing {
-  id              String   @id // basic | pro | unlimited | shop | single_listing
+  id              String   @id @default(cuid())
+  planId          String
+  country         String // ISO code, e.g. "OM" | "SA" | "JO" ...
   monthlyPriceOMR Int
   yearlyPriceOMR  Int? // null for single_listing, which has no yearly interval
   updatedAt       DateTime @updatedAt
+
+  @@unique([planId, country])
 }
 
 // A single purchased "إطار" (frame) — one extra listing credit outside any

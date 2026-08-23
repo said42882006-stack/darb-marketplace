@@ -5,53 +5,50 @@ import { Plan } from "@/lib/constants";
 import { getPlansWithPricing, getShopPlanWithPricing, getSingleListingPriceOMR } from "@/lib/planPricing";
 import { resolveUserId } from "@/lib/mobileAuth";
 import { parsePhoneNumber } from "@/lib/countries";
-import { getLocalPrice } from "@/lib/countryPricing";
+import { formatLocalDisplay } from "@/lib/countryPricing";
 
 // Two paid products: a recurring subscription, or a one-time single-listing
 // "إطار" credit. The buyer's own country (derived from their registered
-// phone) determines the real OMR amount charged — full price for GCC
-// neighbors, a fair discount for weaker economies. Thawani only ever
-// charges in OMR; countryCode is just used to compute the right amount and
-// show the buyer their local-currency equivalent for clarity.
-//
-// Prices come from the live, admin-editable PlanPricing table (via
-// getPlansWithPricing/getShopPlanWithPricing) rather than the static
-// lib/constants.ts numbers — this is the one place those numbers turn into
-// an actual charge, so it must never read a stale/local copy.
+// phone) determines the real OMR amount charged: either an admin-set
+// override for that exact country, or the standard fair-economic discount
+// if none was set (lib/planPricing.ts resolves this — the actual OMR
+// decision is already made by the time it reaches this route, which only
+// converts it to the buyer's local currency for display). Thawani only
+// ever charges in OMR.
 async function resolvePurchase(kind: string, body: any, userId: string | undefined, countryCode: string) {
   if (kind === "subscription") {
-    const plans = await getPlansWithPricing();
+    const plans = await getPlansWithPricing(countryCode);
     const plan = plans.find((p: Plan) => p.id === body.planId);
     if (!plan) return null;
     const interval = body.interval === "yearly" ? "yearly" : "monthly";
-    const basePriceOMR = interval === "yearly" ? plan.yearlyPriceOMR : plan.monthlyPriceOMR;
-    const local = getLocalPrice(basePriceOMR, countryCode);
+    const amountOMR = interval === "yearly" ? plan.yearlyPriceOMR : plan.monthlyPriceOMR;
+    const local = formatLocalDisplay(amountOMR, countryCode);
     return {
       name: `اشتراك ${plan.name} - ${interval === "yearly" ? "سنوي" : "شهري"} (${local.displayAmount} ${local.currency})`,
-      amountOMR: local.omrCharged,
-      localPrice: local,
+      amountOMR,
+      localPrice: { ...local, omrCharged: amountOMR },
       payload: { userId, planId: plan.id, interval },
     };
   }
   if (kind === "single_listing") {
-    const priceOMR = await getSingleListingPriceOMR();
-    const local = getLocalPrice(priceOMR, countryCode);
+    const amountOMR = await getSingleListingPriceOMR(countryCode);
+    const local = formatLocalDisplay(amountOMR, countryCode);
     return {
       name: `إطار — إعلان فردي (أسبوع) (${local.displayAmount} ${local.currency})`,
-      amountOMR: local.omrCharged,
-      localPrice: local,
+      amountOMR,
+      localPrice: { ...local, omrCharged: amountOMR },
       payload: { userId },
     };
   }
   if (kind === "shop_subscription") {
-    const shopPlan = await getShopPlanWithPricing();
+    const shopPlan = await getShopPlanWithPricing(countryCode);
     const interval = body.interval === "yearly" ? "yearly" : "monthly";
-    const basePriceOMR = interval === "yearly" ? shopPlan.yearlyPriceOMR : shopPlan.monthlyPriceOMR;
-    const local = getLocalPrice(basePriceOMR, countryCode);
+    const amountOMR = interval === "yearly" ? shopPlan.yearlyPriceOMR : shopPlan.monthlyPriceOMR;
+    const local = formatLocalDisplay(amountOMR, countryCode);
     return {
       name: `${shopPlan.name} - ${interval === "yearly" ? "سنوي" : "شهري"} (${local.displayAmount} ${local.currency})`,
-      amountOMR: local.omrCharged,
-      localPrice: local,
+      amountOMR,
+      localPrice: { ...local, omrCharged: amountOMR },
       payload: { userId, interval },
     };
   }
