@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Plus, Search, MapPin } from "lucide-react";
+import { Plus, Search, MapPin, ShieldCheck } from "lucide-react";
 import AuthStatus from "./AuthStatus";
 import LanguageToggle from "./LanguageToggle";
 import { useLanguage } from "./LanguageProvider";
@@ -15,6 +15,7 @@ export default function Header() {
   const { data: session } = useSession();
   const viewerPhone = (session?.user as any)?.phone as string | undefined;
   const viewerCountry = viewerPhone ? parsePhoneNumber(viewerPhone).country : DEFAULT_COUNTRY;
+  const isAdmin = (session?.user as any)?.isAdmin as boolean | undefined;
   if (pathname?.startsWith("/chat/")) return null;
 
   return (
@@ -68,6 +69,12 @@ export default function Header() {
 
         {/* Utility links (categories live on the homepage, not here, to avoid clutter) */}
         <nav className="flex items-center justify-center gap-1 px-4 pb-3">
+          {isAdmin && (
+            <Link href="/admin" className="shrink-0 flex items-center gap-1 text-xs sm:text-sm font-bold text-amber hover:text-white px-3 py-1.5 rounded-full hover:bg-white/10 transition-colors focus:outline-none focus:ring-2 focus:ring-teal">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              لوحة التحكم
+            </Link>
+          )}
           <Link href="/about" className="shrink-0 text-xs sm:text-sm font-medium text-sand/80 hover:text-white px-3 py-1.5 rounded-full hover:bg-white/10 transition-colors focus:outline-none focus:ring-2 focus:ring-teal">
             عن الموقع
           </Link>

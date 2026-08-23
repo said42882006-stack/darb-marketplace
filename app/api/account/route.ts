@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
       gender: user.gender,
       birthdate: user.birthdate?.toISOString().slice(0, 10) ?? null,
       accountType: user.accountType,
+      isAdmin: user.isAdmin,
     },
     subscriptionPlanName: activeSubscription ? PLANS.find((p) => p.id === activeSubscription.planId)?.name ?? null : null,
     subscriptionExpiresAt: activeSubscription?.expiresAt?.toISOString() ?? null,
