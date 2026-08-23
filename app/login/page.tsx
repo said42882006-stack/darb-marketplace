@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, signOut, getSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
@@ -25,11 +25,24 @@ export default function LoginPage() {
       password,
       redirect: false,
     });
-    setLoading(false);
     if (res?.error) {
+      setLoading(false);
       setError("رقم الجوال أو كلمة المرور غير صحيحة");
       return;
     }
+
+    // Password check happens in authorize() regardless of ban status (see
+    // lib/auth.ts) — a banned account still passes signIn(), so it's caught
+    // here instead, right after, with its real reason.
+    const session = await getSession();
+    setLoading(false);
+    if ((session?.user as any)?.isBanned) {
+      const reason = (session?.user as any)?.banReason as string | null;
+      await signOut({ redirect: false });
+      setError(reason ? `تم حظر حسابك: ${reason}` : "تم حظر حسابك");
+      return;
+    }
+
     router.push("/post");
     router.refresh();
   };

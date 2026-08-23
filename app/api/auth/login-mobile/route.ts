@@ -20,6 +20,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, message: "رقم الجوال أو كلمة المرور غير صحيحة" }, { status: 401 });
   }
 
+  if (user.isBanned) {
+    return NextResponse.json(
+      { success: false, message: user.banReason ? `تم حظر حسابك: ${user.banReason}` : "تم حظر حسابك" },
+      { status: 403 }
+    );
+  }
+
   const token = signMobileToken(user.id);
   return NextResponse.json({
     success: true,

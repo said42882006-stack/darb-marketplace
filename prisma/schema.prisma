@@ -28,6 +28,8 @@ model User {
   shopSubscriptionExpiresAt DateTime? // separate from the regular listing Subscriber plans — a user can hold both independently
   hasUsedShopFreeMonth Boolean @default(false) // tracks the one-time "أول شهر مجانًا" shop promo regardless of later expiry/resubscribe cycles, so it can only ever be claimed once
   isAdmin   Boolean  @default(false) // grants access to /admin — set manually in the DB, never via any API route
+  isBanned  Boolean  @default(false) // set from /admin — blocks login and (via resolveUserId) every authenticated action app-wide
+  banReason String?
   createdAt DateTime @default(now())
 
   listings    Listing[]
@@ -103,9 +105,24 @@ model Report {
   reporterId String?
   reason     String // spam | misleading | prohibited | duplicate | other
   details    String?
+  status     String   @default("pending") // pending | resolved | dismissed — set from /admin
   createdAt  DateTime @default(now())
 
   @@index([listingId])
+}
+
+// An admin-disabled (category, country) pair — presence of a row means that
+// category is hidden from the browsing grid and blocked from new posts in
+// that country specifically (other countries are unaffected). No row for a
+// given pair means enabled, which is why this only ever stores the
+// exceptions rather than one row per category per country.
+model DisabledCategory {
+  id        String   @id @default(cuid())
+  category  String
+  country   String
+  updatedAt DateTime @updatedAt
+
+  @@unique([category, country])
 }
 
 model Subscriber {

@@ -7,6 +7,7 @@ import { CATEGORIES } from "@/lib/constants";
 import { CATEGORY_ICONS } from "@/lib/categoryIcons";
 import { CATEGORY_IMAGES } from "@/lib/categoryImages";
 import { parsePhoneNumber } from "@/lib/countries";
+import { getDisabledCategoriesForCountry } from "@/lib/categoryStatus";
 import ListingCard from "@/components/ListingCard";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,9 @@ export default async function HomePage({
     const viewer = await prisma.user.findUnique({ where: { id: (session!.user as any).id }, select: { phone: true } });
     if (viewer?.phone) viewerCountry = parsePhoneNumber(viewer.phone).country.code;
   }
+
+  const disabledCategories = await getDisabledCategoriesForCountry(viewerCountry);
+  const visibleCategories = CATEGORIES.filter((c) => !disabledCategories.includes(c.id));
 
   const notExpired = { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], country: viewerCountry };
 
@@ -87,7 +91,7 @@ export default async function HomePage({
       {/* Category shortcuts */}
       <section id="categories" className="max-w-6xl mx-auto px-4 pb-2 scroll-mt-40">
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
-          {CATEGORIES.map((c) => {
+          {visibleCategories.map((c) => {
             const Icon = CATEGORY_ICONS[c.id];
             const photo = CATEGORY_IMAGES[c.id];
             return (

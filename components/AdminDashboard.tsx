@@ -1,9 +1,21 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { Users, CreditCard, ListChecks, Store, TrendingUp, Check } from "lucide-react";
+import { Users, CreditCard, ListChecks, Store, TrendingUp, Check, LayoutGrid, Tags, Flag } from "lucide-react";
 import { Plan, SHOP_PLAN } from "@/lib/constants";
 import { NEIGHBOR_COUNTRIES } from "@/lib/countries";
+import CategoriesTab from "./admin/CategoriesTab";
+import UsersTab from "./admin/UsersTab";
+import ReportsTab from "./admin/ReportsTab";
+
+const TABS = [
+  { id: "overview", label: "نظرة عامة", icon: LayoutGrid },
+  { id: "pricing", label: "الأسعار", icon: CreditCard },
+  { id: "categories", label: "الأقسام", icon: Tags },
+  { id: "users", label: "المستخدمون", icon: Users },
+  { id: "reports", label: "البلاغات", icon: Flag },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 type Stats = {
   totalUsers: number;
@@ -149,6 +161,7 @@ function PriceRow({
 }
 
 export default function AdminDashboard() {
+  const [tab, setTab] = useState<TabId>("overview");
   const [stats, setStats] = useState<Stats | null>(null);
   const [plansData, setPlansData] = useState<PlansResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -178,52 +191,71 @@ export default function AdminDashboard() {
   const planName = (id: string) => plansData?.plans.find((p) => p.id === id)?.name ?? id;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10 flex flex-col gap-8">
+    <div className="max-w-5xl mx-auto px-4 py-10 flex flex-col gap-6">
       <div>
         <h1 className="text-3xl font-display font-bold text-navy mb-1">لوحة تحكم المالك</h1>
-        <p className="text-sm text-muted">إحصائيات شاملة وتحكم بأسعار الباقات — لا يظهر هذا القسم لأي حساب آخر.</p>
+        <p className="text-sm text-muted">إحصائيات شاملة وتحكم كامل بالتطبيق — لا يظهر هذا القسم لأي حساب آخر.</p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <StatCard icon={Users} label="إجمالي المستخدمين" value={stats.totalUsers} />
-        <StatCard icon={CreditCard} label="مشتركون نشطون" value={stats.subscribers.total} />
-        <StatCard icon={ListChecks} label="الإعلانات" value={stats.listings.active} sub={`${stats.listings.total} إجمالي`} />
-        <StatCard icon={Store} label="المحلات النشطة" value={stats.shops.active} sub={`${stats.shops.total} إجمالي`} />
+      <div className="flex flex-wrap gap-1 border-b border-line pb-2">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+              tab === t.id ? "bg-navy text-white" : "text-muted hover:bg-sand"
+            }`}
+          >
+            <t.icon className="w-4 h-4" />
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      <div className="rounded-2xl border border-teal bg-white p-5 flex items-center gap-4">
-        <div className="w-11 h-11 rounded-xl bg-sand flex items-center justify-center shrink-0">
-          <TrendingUp className="w-5 h-5 text-teal" />
-        </div>
-        <div>
-          <div className="text-2xl font-bold text-teal font-num">{stats.revenue.monthlyEstimateOMR} ر.ع. / شهر</div>
-          <div className="text-xs text-muted">
-            إيراد شهري تقديري — من الاشتراكات النشطة حاليًا بأسعارها الحالية (وليس سجلًا فعليًا للمدفوعات السابقة)
+      {tab === "overview" && (
+        <div className="flex flex-col gap-6">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <StatCard icon={Users} label="إجمالي المستخدمين" value={stats.totalUsers} />
+            <StatCard icon={CreditCard} label="مشتركون نشطون" value={stats.subscribers.total} />
+            <StatCard icon={ListChecks} label="الإعلانات" value={stats.listings.active} sub={`${stats.listings.total} إجمالي`} />
+            <StatCard icon={Store} label="المحلات النشطة" value={stats.shops.active} sub={`${stats.shops.total} إجمالي`} />
           </div>
+
+          <div className="rounded-2xl border border-teal bg-white p-5 flex items-center gap-4">
+            <div className="w-11 h-11 rounded-xl bg-sand flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5 text-teal" />
+            </div>
+            <div>
+              <div className="text-2xl font-bold text-teal font-num">{stats.revenue.monthlyEstimateOMR} ر.ع. / شهر</div>
+              <div className="text-xs text-muted">
+                إيراد شهري تقديري — من الاشتراكات النشطة حاليًا بأسعارها الحالية (وليس سجلًا فعليًا للمدفوعات السابقة)
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <BreakdownList
+              title="المشتركون حسب الباقة"
+              rows={Object.entries(stats.subscribers.byPlan).map(([id, value]) => ({ label: planName(id), value }))}
+            />
+            <BreakdownList
+              title="المشتركون حسب الدولة"
+              rows={Object.entries(stats.subscribers.byCountry)
+                .sort((a, b) => b[1] - a[1])
+                .map(([code, value]) => ({ label: countryName(code), flag: countryFlag(code), value }))}
+            />
+          </div>
+
+          <BreakdownList
+            title="المحلات حسب الدولة"
+            rows={Object.entries(stats.shops.byCountry)
+              .sort((a, b) => b[1] - a[1])
+              .map(([code, value]) => ({ label: countryName(code), flag: countryFlag(code), value }))}
+          />
         </div>
-      </div>
+      )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <BreakdownList
-          title="المشتركون حسب الباقة"
-          rows={Object.entries(stats.subscribers.byPlan).map(([id, value]) => ({ label: planName(id), value }))}
-        />
-        <BreakdownList
-          title="المشتركون حسب الدولة"
-          rows={Object.entries(stats.subscribers.byCountry)
-            .sort((a, b) => b[1] - a[1])
-            .map(([code, value]) => ({ label: countryName(code), flag: countryFlag(code), value }))}
-        />
-      </div>
-
-      <BreakdownList
-        title="المحلات حسب الدولة"
-        rows={Object.entries(stats.shops.byCountry)
-          .sort((a, b) => b[1] - a[1])
-          .map(([code, value]) => ({ label: countryName(code), flag: countryFlag(code), value }))}
-      />
-
-      {plansData && (
+      {tab === "pricing" && plansData && (
         <div className="rounded-2xl border border-line bg-white p-5">
           <h3 className="font-bold text-navy mb-1">أسعار الباقات</h3>
           <p className="text-xs text-muted mb-3">أي تعديل هنا ينعكس فورًا (خلال ٣٠ ثانية) على الموقع والتطبيق معًا، بما في ذلك المبلغ الفعلي الذي يُخصم عند الدفع.</p>
@@ -242,6 +274,10 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+
+      {tab === "categories" && <CategoriesTab />}
+      {tab === "users" && <UsersTab />}
+      {tab === "reports" && <ReportsTab />}
     </div>
   );
 }

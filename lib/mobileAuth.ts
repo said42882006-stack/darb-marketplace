@@ -28,9 +28,18 @@ export function getMobileUserIdFromRequest(req: NextRequest): string | null {
 
 // Shared by every route that needs "whoever is calling this, web or mobile" —
 // tries the web session (cookie) first, falls back to a mobile bearer token.
+// A banned user resolves to null here — the same as being logged out — so a
+// ban set from /admin takes effect on every authenticated route in the app
+// immediately, without having to thread a ban check through each one
+// individually. Login itself is blocked separately (lib/auth.ts,
+// api/auth/login-mobile) with a clear message; this is what stops an
+// *existing* session/token from continuing to work once banned.
 export async function resolveUserId(req: NextRequest): Promise<string | null> {
   const session = await getServerSession(authOptions);
-  if (session?.user) return (session.user as any).id as string;
-  const userId = getMobileUserIdFromRequest(req);
+  const userId = session?.user ? ((session.user as any).id as string) : getMobileUserIdFromRequest(req);
+  if (!userId) return null;
+
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { isBanned: true } });
+  if (!user || user.isBanned) return null;
   return userId;
 }

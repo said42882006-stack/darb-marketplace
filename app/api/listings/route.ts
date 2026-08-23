@@ -5,6 +5,7 @@ import { resolveUserId } from "@/lib/mobileAuth";
 import { buildListingWhere } from "@/lib/listingWhere";
 import { notifyAllUsersOfNewListing, notifySavedSearchMatches } from "@/lib/expoPush";
 import { parsePhoneNumber } from "@/lib/countries";
+import { isCategoryDisabled } from "@/lib/categoryStatus";
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
@@ -110,6 +111,10 @@ export async function POST(req: NextRequest) {
   const sessionUserName = currentUser.name;
   const sessionUserEmail = currentUser.email;
   const posterCountry = currentUser.phone ? parsePhoneNumber(currentUser.phone).country.code : "OM";
+
+  if (await isCategoryDisabled(category, posterCountry)) {
+    return NextResponse.json({ success: false, message: "هذا القسم متوقف مؤقتًا عن استقبال إعلانات جديدة في دولتك" }, { status: 403 });
+  }
 
   const listing = await prisma.listing.create({
     data: {
