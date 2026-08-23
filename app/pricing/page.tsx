@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Check, Sparkles, Frame } from "lucide-react";
@@ -17,6 +17,23 @@ export default function PricingPage() {
   const [interval, setInterval] = useState<Interval>("monthly");
   const [payingPlan, setPayingPlan] = useState<Plan | null>(null);
   const [payingFrame, setPayingFrame] = useState(false);
+  // Static PLANS is only the fallback shown for an instant before this
+  // resolves — live, admin-editable prices come from /api/plans so a price
+  // change on /admin shows up here without a redeploy.
+  const [plans, setPlans] = useState<Plan[]>(PLANS);
+  const [singleListingPrice, setSingleListingPrice] = useState(SINGLE_LISTING_PRICE_OMR);
+
+  useEffect(() => {
+    fetch("/api/plans")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.success) {
+          setPlans(data.plans);
+          setSingleListingPrice(data.singleListingPriceOMR);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const phone = (session?.user as any)?.phone as string | undefined;
   const countryCode = phone ? parsePhoneNumber(phone).country.code : "OM";
@@ -60,7 +77,7 @@ export default function PricingPage() {
         </div>
         <div className="flex items-center gap-4 shrink-0">
           {(() => {
-            const local = getLocalPrice(SINGLE_LISTING_PRICE_OMR, countryCode);
+            const local = getLocalPrice(singleListingPrice, countryCode);
             return (
               <span className="text-2xl font-bold text-teal font-num">
                 {local.displayAmount}<span className="text-sm text-muted"> {local.currencySymbol}</span>
@@ -103,7 +120,7 @@ export default function PricingPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        {PLANS.map((p) => {
+        {plans.map((p) => {
           const basePrice = interval === "yearly" ? p.yearlyPriceOMR : p.monthlyPriceOMR;
           const local = getLocalPrice(basePrice, countryCode);
           return (

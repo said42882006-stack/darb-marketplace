@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hasLiveThawaniKey, createCheckoutSession, omrToBaisa } from "@/lib/thawani";
-import { PLANS, SINGLE_LISTING_PRICE_OMR, SHOP_PLAN } from "@/lib/constants";
+import { Plan } from "@/lib/constants";
+import { getPlansWithPricing, getShopPlanWithPricing, getSingleListingPriceOMR } from "@/lib/planPricing";
 import { resolveUserId } from "@/lib/mobileAuth";
 import { parsePhoneNumber } from "@/lib/countries";
 import { getLocalPrice } from "@/lib/countryPricing";
@@ -12,9 +13,15 @@ import { getLocalPrice } from "@/lib/countryPricing";
 // neighbors, a fair discount for weaker economies. Thawani only ever
 // charges in OMR; countryCode is just used to compute the right amount and
 // show the buyer their local-currency equivalent for clarity.
-function resolvePurchase(kind: string, body: any, userId: string | undefined, countryCode: string) {
+//
+// Prices come from the live, admin-editable PlanPricing table (via
+// getPlansWithPricing/getShopPlanWithPricing) rather than the static
+// lib/constants.ts numbers — this is the one place those numbers turn into
+// an actual charge, so it must never read a stale/local copy.
+async function resolvePurchase(kind: string, body: any, userId: string | undefined, countryCode: string) {
   if (kind === "subscription") {
-    const plan = PLANS.find((p) => p.id === body.planId);
+    const plans = await getPlansWithPricing();
+    const plan = plans.find((p: Plan) => p.id === body.planId);
     if (!plan) return null;
     const interval = body.interval === "yearly" ? "yearly" : "monthly";
     const basePriceOMR = interval === "yearly" ? plan.yearlyPriceOMR : plan.monthlyPriceOMR;
@@ -27,7 +34,8 @@ function resolvePurchase(kind: string, body: any, userId: string | undefined, co
     };
   }
   if (kind === "single_listing") {
-    const local = getLocalPrice(SINGLE_LISTING_PRICE_OMR, countryCode);
+    const priceOMR = await getSingleListingPriceOMR();
+    const local = getLocalPrice(priceOMR, countryCode);
     return {
       name: `إطار — إعلان فردي (أسبوع) (${local.displayAmount} ${local.currency})`,
       amountOMR: local.omrCharged,
@@ -36,11 +44,12 @@ function resolvePurchase(kind: string, body: any, userId: string | undefined, co
     };
   }
   if (kind === "shop_subscription") {
+    const shopPlan = await getShopPlanWithPricing();
     const interval = body.interval === "yearly" ? "yearly" : "monthly";
-    const basePriceOMR = interval === "yearly" ? SHOP_PLAN.yearlyPriceOMR : SHOP_PLAN.monthlyPriceOMR;
+    const basePriceOMR = interval === "yearly" ? shopPlan.yearlyPriceOMR : shopPlan.monthlyPriceOMR;
     const local = getLocalPrice(basePriceOMR, countryCode);
     return {
-      name: `${SHOP_PLAN.name} - ${interval === "yearly" ? "سنوي" : "شهري"} (${local.displayAmount} ${local.currency})`,
+      name: `${shopPlan.name} - ${interval === "yearly" ? "سنوي" : "شهري"} (${local.displayAmount} ${local.currency})`,
       amountOMR: local.omrCharged,
       localPrice: local,
       payload: { userId, interval },
@@ -79,7 +88,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, free: true, redirect: "/shop/edit" });
   }
 
-  const purchase = resolvePurchase(kind, body, userId, countryCode);
+  const purchase = await resolvePurchase(kind, body, userId, countryCode);
   if (!purchase) {
     return NextResponse.json({ success: false, message: "طلب غير صالح" }, { status: 400 });
   }

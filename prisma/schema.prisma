@@ -27,6 +27,7 @@ model User {
   pushToken         String? // Expo push token from the mobile app, used to notify about new chat messages
   shopSubscriptionExpiresAt DateTime? // separate from the regular listing Subscriber plans — a user can hold both independently
   hasUsedShopFreeMonth Boolean @default(false) // tracks the one-time "أول شهر مجانًا" shop promo regardless of later expiry/resubscribe cycles, so it can only ever be claimed once
+  isAdmin   Boolean  @default(false) // grants access to /admin — set manually in the DB, never via any API route
   createdAt DateTime @default(now())
 
   listings    Listing[]
@@ -119,6 +120,19 @@ model Subscriber {
   userId    String?
   user      User?    @relation(fields: [userId], references: [id])
   createdAt DateTime @default(now())
+}
+
+// Admin-editable price overrides for the plans defined in lib/constants.ts
+// (id matches Plan.id / SHOP_PLAN.id / "single_listing"). The plan's name,
+// features, and limits stay in code — only price is meant to change often
+// enough to need a database row instead of a deploy. A missing row for a
+// given id just means "use the code default," so this table only needs a
+// row once an admin actually changes that plan's price.
+model PlanPricing {
+  id              String   @id // basic | pro | unlimited | shop | single_listing
+  monthlyPriceOMR Int
+  yearlyPriceOMR  Int? // null for single_listing, which has no yearly interval
+  updatedAt       DateTime @updatedAt
 }
 
 // A single purchased "إطار" (frame) — one extra listing credit outside any
